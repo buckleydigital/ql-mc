@@ -519,6 +519,12 @@ td strong{font-weight:600}
 .or-card{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r2);padding:16px 18px}
 .or-run-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .or-run-item{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:7px 0;border-top:1px solid var(--bd);font-size:13px;color:var(--ink2)}
+.or-run-probs{flex-basis:100%;color:var(--amb)}
+.or-run-probs summary{cursor:pointer;font-weight:600}
+.or-run-probs ul{margin:6px 0 2px;padding-left:18px;color:var(--ink2)}
+.or-run-probs li{margin:4px 0;overflow-wrap:anywhere}
+.or-run-probs .raw{display:block;font-family:var(--mono);font-size:12px}
+.or-run-probs .hint{display:block;color:var(--ink)}
 .or-run-item .when{color:var(--ink3);font-family:var(--mono);font-size:12px;min-width:92px}
 .or-sup-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .or-sup-item{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}

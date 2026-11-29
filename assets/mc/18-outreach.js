@@ -64,6 +64,22 @@ async function loadOutreach() {
   }).join('') || '<div class="empty">No niches set up.</div>';
 }
 
+// What a run's problem means and what to do about it, for the ones that come up.
+function orProblemHint(e) {
+  const t = String(e || '');
+  if (/credit balance|402|billing/i.test(t)) return 'The Claude account is out of credit. Top it up at console.anthropic.com (Plans & Billing), then run again.';
+  if (/429|rate limit|overloaded|529/i.test(t)) return 'Claude was busy or rate-limited. Nothing to fix: run again later.';
+  if (/401|403|invalid x-api-key|authentication/i.test(t)) return 'The Claude API key was refused. Check ANTHROPIC_API_KEY in the Supabase edge function secrets.';
+  if (/ANTHROPIC_API_KEY is not set/i.test(t)) return 'No Claude API key is set on the edge functions, so nothing was searched.';
+  if (/daily search cap reached/i.test(t)) return 'The day\'s web searches are used up (Web searches a day, under Sending). It carries on tomorrow, or raise the number.';
+  if (/searching is paused/i.test(t)) return 'Web searches a day is 0 under Sending. Set it above 0 and save.';
+  if (/switched to OpenAI/i.test(t)) return 'Claude could not score, so OpenAI scored the rest of this run.';
+  if (/could not start|failed to fetch|network|timed? ?out|ECONN/i.test(t)) return 'A step could not reach the next one (usually the database or a function was down for a moment). Run again.';
+  if (/^save:|^load:/i.test(t)) return 'The database refused or timed out on a save. If it keeps happening, the database is overloaded.';
+  if (/max_tokens|still searching/i.test(t)) return 'One search gave an answer too long to read. That one place is skipped; the rest carried on.';
+  return '';
+}
+
 // Finding costs money, so it runs only when pressed, never on a schedule.
 let orRunPoll = null;
 async function loadOutreachRuns() {
@@ -93,7 +109,11 @@ async function loadOutreachRuns() {
     const errs = (r.errors || []).length;
     return '<div class="or-run-item"><span class="when">' + jmEsc(when) + '</span>' +
       '<span style="flex:1;min-width:180px">' + (r.finished_at ? '' : '<b style="color:var(--acc)">running · </b>') + jmEsc(parts.join(' · ')) + '</span>' +
-      (errs ? '<span style="color:var(--amb)" title="' + orAttr((r.errors || []).join('\n')) + '">' + errs + ' problem' + (errs > 1 ? 's' : '') + '</span>' : '') +
+      (errs ? '<details class="or-run-probs"><summary>' + errs + ' problem' + (errs > 1 ? 's' : '') + ' - tap to see</summary><ul>' +
+        (r.errors || []).map(function (e) {
+          const hint = orProblemHint(e);
+          return '<li><span class="raw">' + jmEsc(e) + '</span>' + (hint ? '<span class="hint">' + jmEsc(hint) + '</span>' : '') + '</li>';
+        }).join('') + '</ul></details>' : '') +
     '</div>';
   }).join('');
   clearTimeout(orRunPoll);
@@ -529,28 +549,23 @@ let orBatch = [];
 // "nothing happened".
 let orLastApproval = '';
 
-// When the engine will next send, in words. It sends Monday to Friday
-// between send_from and send_to in the sender's timezone (campaignBody in
-// outreach-send), so an approval outside those hours waits for the next one.
+// When the engine will next send, in words. It sends every day, weekends
+// included, between send_from and send_to in the sender's timezone, so an
+// approval outside those hours waits for the next window.
 function orNextSendText(s) {
   const tz = (s && s.timezone) || 'Australia/Brisbane';
   const from = (s && s.send_from) || '08:30', to = (s && s.send_to) || '16:30';
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date()).map(function (x) { return [x.type, x.value]; }));
-  const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  let d = NAMES.findIndex(function (n) { return n.slice(0, 3) === p.weekday.slice(0, 3); });
   const now = p.hour + ':' + p.minute;
-  const isWeekday = function (x) { return x >= 1 && x <= 5; };
   const fmt = function (hm) {
     let [h, m] = hm.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12;
     return h + (m ? ':' + String(m).padStart(2, '0') : '') + ap;
   };
   const place = tz.split('/').pop().replace(/_/g, ' ') + ' time';
-  if (isWeekday(d) && now >= from && now < to) return 'Sending now, until ' + fmt(to) + ' ' + place;
-  let ahead = 0;
-  if (!(isWeekday(d) && now < from)) { do { d = (d + 1) % 7; ahead++; } while (!isWeekday(d)); }
-  const when = ahead === 0 ? 'today' : ahead === 1 ? 'tomorrow (' + NAMES[d] + ')' : NAMES[d];
-  return 'first emails go out ' + when + ' from ' + fmt(from) + ' ' + place + ' (we send Mon to Fri, ' + fmt(from) + ' to ' + fmt(to) + ')';
+  if (now >= from && now < to) return 'Sending now, until ' + fmt(to) + ' ' + place;
+  const when = now < from ? 'today' : 'tomorrow';
+  return 'first emails go out ' + when + ' from ' + fmt(from) + ' ' + place + ' (we send every day, ' + fmt(from) + ' to ' + fmt(to) + ')';
 }
 
 async function loadBatch() {
@@ -1212,7 +1227,7 @@ function renderAutopilot() {
 async function saveAutopilot() {
   const enabled = $('oa-on').checked;
   if (enabled && !(orAuto && orAuto.enabled) &&
-      !confirm(`Switch autopilot on? From the next weekday send window it will email up to ${$('oa-cap').value} new businesses a day without anyone approving them.`)) return;
+      !confirm(`Switch autopilot on? From the next send window (weekends included) it will email up to ${$('oa-cap').value} new businesses a day without anyone approving them.`)) return;
   const { error } = await db.rpc('outreach_auto_set', { p: { enabled, daily_cap: Number($('oa-cap').value) || 0, find_time: $('oa-time').value } });
   if (error) { toast('Could not save: ' + error.message, true); return; }
   toast(enabled ? 'Autopilot on' : 'Autopilot saved');
