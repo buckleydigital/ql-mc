@@ -489,7 +489,7 @@ async function openQuoteLeadsAISettings() {
   setVal('js-quiet-end', String(s.quoteleadsai_quiet_end || '07:30').slice(0, 5));
   setVal('js-cap', s.quoteleadsai_daily_sms_cap == null ? 10 : s.quoteleadsai_daily_sms_cap);
   setVal('js-call-cap', s.quoteleadsai_call_cap == null ? 3 : s.quoteleadsai_call_cap);
-  setVal('js-model', s.quoteleadsai_model || 'claude-opus-5-5');
+  setVal('js-model', s.quoteleadsai_model || 'claude-sonnet-5-5');
   const cv = s.quoteleadsai_call_voice || 'Polly.Brian-Neural';
   const cvSel = $('js-call-voice');
   if (!Array.prototype.some.call(cvSel.options, function (o) { return o.value === cv; })) cvSel.add(new Option(cv, cv));
