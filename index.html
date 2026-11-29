@@ -13,7 +13,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
-<link rel="stylesheet" href="assets/mc/mc.css?v=20261126a">
+<link rel="stylesheet" href="assets/mc/mc.css?v=20261129a">
 </head>
 <body>
 
@@ -962,6 +962,7 @@
           <div class="kpi"><div class="klabel">Prospects Found</div><div class="kval blu" id="or-k-found">-</div><div class="ksub" id="or-k-found-sub">all time</div></div>
           <div class="kpi"><div class="klabel">Replies</div><div class="kval" id="or-k-replies">-</div><div class="ksub" id="or-k-replies-sub">from contacted</div></div>
         </div>
+        <div class="or-card mb4" id="or-keyset"><div class="empty">Loading settings…</div></div>
         <div class="or-card or-run mb4">
           <div class="or-run-head">
             <div style="flex:1;min-width:0">
@@ -970,7 +971,7 @@
             </div>
             <button class="btn btn-p" id="or-run-btn" type="button" onclick="runOutreachSearch()">▶ Run today's search</button>
           </div>
-          <p class="or-sub" style="margin:10px 0 0;line-height:1.6">Nothing runs on its own. Each press searches Google for the niches switched on, reads their websites for a published email and verifies it, then has Claude score each one for fit and write its opening line. Roughly US$1-2 for a full day of 35 (searches, checks and AI together). It never sends anything.</p>
+          <p class="or-sub" style="margin:10px 0 0;line-height:1.6">Each run has Claude search the web for businesses in the niches switched on (up to the web searches a day above), reads their websites for a published email, checks the email's domain takes mail, and scores each one from its website (free, no AI). With autopilot on it also runs each morning. A run never sends anything itself.</p>
           <div id="or-runs" style="margin-top:8px"></div>
         </div>
         <div class="sl">Niches <div class="sl-line"></div></div>
@@ -3210,16 +3211,17 @@
 <script src="assets/mc/14-settings-invoices.js?v=20261117b"></script>
 <script src="assets/mc/15-alerts.js?v=20261117b"></script>
 <script src="assets/mc/16-team-reps.js?v=20261117b"></script>
-<script src="assets/mc/17-conversations-settings.js?v=20261117b"></script>
-<script src="assets/mc/18-outreach.js?v=20261128b"></script>
+<script src="assets/mc/17-conversations-settings.js?v=20261129a"></script>
+<script src="assets/mc/18-outreach.js?v=20261129a"></script>
 <script src="assets/mc/19-pcal.js?v=20261117b"></script>
 <script src="assets/mc/20-assistant.js?v=20261117b"></script>
 <script src="assets/mc/21-managed-ads.js?v=20261117b"></script>
 <script src="assets/mc/22-email-blast.js?v=20261128b"></script>
 <script src="assets/mc/23-calendar.js?v=20261117b"></script>
 <script src="assets/mc/24-notes.js?v=20261126b"></script>
-<script src="assets/mc/25-inboxes.js?v=20261128b"></script>
+<script src="assets/mc/25-inboxes.js?v=20261129a"></script>
 <script src="assets/mc/26-replies.js?v=20261128a"></script>
+<script src="assets/mc/27-key-settings.js?v=20261129a"></script>
 
 </body>
 </html>

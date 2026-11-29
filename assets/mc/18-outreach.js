@@ -33,6 +33,7 @@ async function loadOutreach() {
   }
   renderOutreachKpis();
   loadOutreachRuns();
+  if (typeof loadKeySettings === 'function') loadKeySettings();
   host.innerHTML = orNiches.map(function (n) {
     const c = n.counts || {};
     const total = Object.values(c).reduce(function (a, b) { return a + Number(b || 0); }, 0);
