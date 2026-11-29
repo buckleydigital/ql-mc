@@ -54,7 +54,7 @@ function impRender() {
       '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
       '<b style="font-size:14px;flex:1;min-width:180px">Import prospects from a CSV</b>' +
       '<label class="btn btn-sm" style="cursor:pointer">Choose CSV file<input type="file" accept=".csv,text/csv" style="display:none" onchange="impPick(this)"></label></div>' +
-      '<p class="or-sub" style="margin:8px 0 0;line-height:1.6">Bring a list from anywhere. Each row needs an email or a website. A row with only a website has its site read for an email. Duplicates and anyone on the do-not-contact list, a client or in the pipeline are skipped. No web searches, so importing costs nothing.</p>';
+      '<p class="or-sub" style="margin:8px 0 0;line-height:1.6">Bring a list from anywhere. Each row needs an email or a website. A row with only a website has its site read for an email. Anyone already emailed (by outreach or a sales email), duplicates, and anyone on the do-not-contact list, a client or in the pipeline are left out. No web searches, so importing costs nothing.</p>';
     return;
   }
   const opts = '<option value="">(not in this file)</option>' + impHead.map((h, i) => '<option value="' + i + '">' + jmEsc(h || ('Column ' + (i + 1))) + '</option>').join('');
@@ -127,17 +127,18 @@ async function impRun() {
   if (!rows.length) { toast('No row has an email or a website.', true); return; }
   const btn = $('imp-go'), status = $('imp-status');
   btn.disabled = true;
-  const tot = { added: 0, duplicates: 0, blocked: 0, skipped: impRows.length - rows.length };
+  const tot = { added: 0, already_emailed: 0, duplicates: 0, blocked: 0, skipped: impRows.length - rows.length };
   for (let i = 0; i < rows.length; i += IMP_CHUNK) {
     status.textContent = 'Importing ' + Math.min(i + IMP_CHUNK, rows.length).toLocaleString() + ' of ' + rows.length.toLocaleString() + '…';
     const { data, error } = await db.rpc('prospect_import', { p_niche: niche, p_source: source, p_rows: rows.slice(i, i + IMP_CHUNK), p_trust: trust });
     if (error) { btn.disabled = false; status.textContent = ''; toast('Import stopped at row ' + (i + 1) + ': ' + error.message, true); return; }
-    ['added', 'duplicates', 'blocked', 'skipped'].forEach((k) => { tot[k] += Number((data || {})[k] || 0); });
+    ['added', 'already_emailed', 'duplicates', 'blocked', 'skipped'].forEach((k) => { tot[k] += Number((data || {})[k] || 0); });
   }
   // Check and score what came in now, with no web searching. A run already going picks them up anyway.
   const run = await db.rpc('outreach_process_now');
   const checking = run.error ? ' They will be checked by the run already going.' : ' Checking them now (free, no web searches).';
-  const msg = tot.added.toLocaleString() + ' added, ' + tot.duplicates.toLocaleString() + ' already saved, ' +
+  const msg = tot.added.toLocaleString() + ' added, ' + tot.already_emailed.toLocaleString() + ' already emailed (left out), ' +
+    tot.duplicates.toLocaleString() + ' already saved, ' +
     tot.blocked.toLocaleString() + ' blocked (do-not-contact, client or in the pipeline), ' + tot.skipped.toLocaleString() + ' skipped (no email or website).';
   toast(msg);
   impReset();
