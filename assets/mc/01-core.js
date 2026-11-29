@@ -377,6 +377,8 @@ function toggleClientBreakdown() {
 
 // Panels that share one sidebar entry. The panels themselves are unchanged;
 // they are just reached through a sub-tab instead of their own nav button.
+// The unread-replies count shown on Cold Outreach > Replies (26-replies.js keeps it current).
+const RP_BADGE_STYLE = 'display:none;background:var(--red-fill);color:#fff;border-radius:10px;font-size:12px;padding:1px 6px;margin-left:5px;font-family:var(--mono);font-weight:700;line-height:1.5';
 const PANEL_GROUPS = {
   campaigns: {label:'Campaigns', members:[
     {panel:'campaigns', label:'Meta Campaigns'},
@@ -438,8 +440,9 @@ function renderSubtabs(panel) {
     header ? header.insertAdjacentElement('afterend', strip) : host.prepend(strip);
   }
   strip.innerHTML = group.members.map(m =>
-    `<button class="subtab${m.panel===panel?' active':''}${m.adminOnly?' admin-only-field':''}" onclick="nav('${m.panel}')">${m.label}</button>`
+    `<button class="subtab${m.panel===panel?' active':''}${m.adminOnly?' admin-only-field':''}" onclick="nav('${m.panel}')">${m.label}${m.panel==='outreach-replies'?'<span class="rp-unread" title="Unread replies" style="'+RP_BADGE_STYLE+'">0</span>':''}</button>`
   ).join('');
+  if (typeof rpPaintBadges === 'function') rpPaintBadges();
   // Reps never reach these panels, but keep the gate consistent with the rest.
   if (typeof IS_REP !== 'undefined' && IS_REP) {
     strip.querySelectorAll('.admin-only-field').forEach(e => e.style.display = 'none');

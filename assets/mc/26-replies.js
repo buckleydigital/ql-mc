@@ -26,6 +26,26 @@ const rpPill = function (kind, label) {
   return '<span class="or-pill ' + v[1] + '">' + jmEsc(v[0]) + '</span>';
 };
 
+// ── Unread badge ─────────────────────────────────────────────────────────────
+// A red count on the Cold Outreach sidebar button and the Replies tab, so a reply
+// is seen without opening the tab. Checked every minute and after a thread is read.
+let rpUnread = 0;
+function rpPaintBadges() {
+  document.querySelectorAll('.rp-unread').forEach(function (b) {
+    b.textContent = rpUnread > 99 ? '99+' : String(rpUnread);
+    b.style.display = rpUnread > 0 ? 'inline-block' : 'none';
+  });
+}
+async function rpRefreshUnread() {
+  if (typeof IS_REP !== 'undefined' && IS_REP) return;
+  const { data, error } = await db.rpc('mail_unread_count');
+  if (error) return;
+  rpUnread = Number(data) || 0;
+  rpPaintBadges();
+}
+setTimeout(rpRefreshUnread, 3000);
+setInterval(rpRefreshUnread, 60000);
+
 function rpFilter(f) {
   rpFilterNow = f;
   document.querySelectorAll('#rp-filters button').forEach(function (b) { b.classList.toggle('btn-p', b.dataset.f === f); });

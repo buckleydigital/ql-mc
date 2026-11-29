@@ -40,7 +40,7 @@ function renderKeySettings() {
   el.innerHTML =
     '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
       '<b style="font-size:14px;flex:1">Key settings</b>' +
-      '<label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer"><input type="checkbox" id="ks-auto"' + (a.enabled ? ' checked' : '') + '> Autopilot sends every day</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer"><input type="checkbox" id="ks-auto"' + (a.enabled ? ' checked' : '') + '> Autopilot sends Monday to Saturday</label>' +
     '</div>' +
     '<div class="or-grid">' +
       ksField('ks-cap', 'New businesses emailed a day', a.daily_cap || 0, 'number', 0, 1000) +

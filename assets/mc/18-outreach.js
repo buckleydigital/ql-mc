@@ -550,13 +550,13 @@ let orBatch = [];
 // "nothing happened".
 let orLastApproval = '';
 
-// When the engine will next send, in words. It sends every day, weekends
-// included, between send_from and send_to in the sender's timezone, so an
-// approval outside those hours waits for the next window.
+// When the engine will next send, in words. It sends Monday to Saturday (Sunday
+// off) between send_from and send_to in the sender's timezone, so an approval
+// outside those hours waits for the next window.
 function orNextSendText(s) {
   const tz = (s && s.timezone) || 'Australia/Brisbane';
   const from = (s && s.send_from) || '08:30', to = (s && s.send_to) || '16:30';
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date()).map(function (x) { return [x.type, x.value]; }));
   const now = p.hour + ':' + p.minute;
   const fmt = function (hm) {
@@ -564,9 +564,10 @@ function orNextSendText(s) {
     return h + (m ? ':' + String(m).padStart(2, '0') : '') + ap;
   };
   const place = tz.split('/').pop().replace(/_/g, ' ') + ' time';
-  if (now >= from && now < to) return 'Sending now, until ' + fmt(to) + ' ' + place;
-  const when = now < from ? 'today' : 'tomorrow';
-  return 'first emails go out ' + when + ' from ' + fmt(from) + ' ' + place + ' (we send every day, ' + fmt(from) + ' to ' + fmt(to) + ')';
+  const sun = /^sun/i.test(p.weekday), sat = /^sat/i.test(p.weekday);
+  if (!sun && now >= from && now < to) return 'Sending now, until ' + fmt(to) + ' ' + place;
+  const when = sun ? 'Monday' : now < from ? 'today' : sat ? 'Monday' : 'tomorrow';
+  return 'first emails go out ' + when + ' from ' + fmt(from) + ' ' + place + ' (we send Monday to Saturday, ' + fmt(from) + ' to ' + fmt(to) + ')';
 }
 
 async function loadBatch() {
@@ -1228,7 +1229,7 @@ function renderAutopilot() {
 async function saveAutopilot() {
   const enabled = $('oa-on').checked;
   if (enabled && !(orAuto && orAuto.enabled) &&
-      !confirm(`Switch autopilot on? From the next send window (weekends included) it will email up to ${$('oa-cap').value} new businesses a day without anyone approving them.`)) return;
+      !confirm(`Switch autopilot on? From the next send window (Monday to Saturday) it will email up to ${$('oa-cap').value} new businesses a day without anyone approving them.`)) return;
   const { error } = await db.rpc('outreach_auto_set', { p: { enabled, daily_cap: Number($('oa-cap').value) || 0, find_time: $('oa-time').value } });
   if (error) { toast('Could not save: ' + error.message, true); return; }
   toast(enabled ? 'Autopilot on' : 'Autopilot saved');
