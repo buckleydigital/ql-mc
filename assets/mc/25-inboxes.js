@@ -31,6 +31,7 @@ async function loadInboxes() {
   miRenderList();
   miRenderRecent((statR.data || {}).recent || []);
   miLoadWarmup();
+  miLoadDomains();
 
   const sel = $('mi-test-inbox');
   const keep = sel.value;
@@ -254,6 +255,45 @@ function miRenderTest(j, ms) {
     (!done ? '<div class="or-sub" style="margin-top:6px">Replies are read every 30 seconds while a test runs.</div>' : '');
   // Keep watching a little after it stops, in case the reply is still being read.
   return !done || inbound.length === 0 && e.status === 'finished' && ms < 20 * 60000;
+}
+
+
+// ── Domains: cold sending only once a domain has warmed up ──────────────────
+// Warm-up runs in Mailpool, so the start date is set here by hand. The block
+// itself is in the database (mail_claim_sends): a domain whose "cold sending
+// from" date hasn't come sends nothing cold, whatever this screen shows.
+const miDay = function (d) {
+  return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+};
+
+async function miLoadDomains() {
+  const host = $('mi-domains');
+  const { data, error } = await db.rpc('mail_domains_list');
+  if (error) { host.innerHTML = '<div class="empty">Could not load the domains: ' + jmEsc(error.message) + '</div>'; return; }
+  const rows = data || [];
+  if (!rows.length) { host.innerHTML = '<div class="or-sub">No domains yet. They appear here when you add an inbox.</div>'; return; }
+  host.innerHTML = '<div class="twrap"><table><thead><tr>' +
+    '<th style="text-align:left">Domain</th><th>Inboxes</th><th>Warm-up started</th><th>Days</th><th>Cold sending from</th><th>Status</th></tr></thead><tbody>' +
+    rows.map(function (d) {
+      const k = orAttr(d.domain);
+      const status = !d.warm_started_on && !d.cold_from_on ? '<span class="or-pill bad">No warm-up date</span>'
+        : d.ready ? '<span class="or-pill good">Ready</span>'
+        : '<span class="or-pill warn">Warming until ' + jmEsc(miDay(d.cold_from)) + '</span>';
+      return '<tr><td style="font-family:var(--mono)">' + jmEsc(d.domain) + '</td>' +
+        '<td style="text-align:center">' + Number(d.inboxes) + '</td>' +
+        '<td style="text-align:center"><input class="fi" type="date" style="width:auto;padding:4px 6px" value="' + orAttr(d.warm_started_on || '') + '" onchange="miDomainSave(\'' + k + '\',{warm_started_on:this.value})"></td>' +
+        '<td style="text-align:center"><input class="fi" type="number" min="0" max="120" style="width:64px;padding:4px 6px" value="' + Number(d.min_warm_days) + '" onchange="miDomainSave(\'' + k + '\',{min_warm_days:this.value})"></td>' +
+        '<td style="text-align:center"><input class="fi" type="date" style="width:auto;padding:4px 6px" value="' + orAttr(d.cold_from_on || '') + '" title="Leave blank to use warm-up start + days" onchange="miDomainSave(\'' + k + '\',{cold_from_on:this.value})">' +
+          (d.cold_from_on ? '' : (d.cold_from ? '<div class="or-sub">' + jmEsc(miDay(d.cold_from)) + ' (auto)</div>' : '')) + '</td>' +
+        '<td style="text-align:center">' + status + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+
+async function miDomainSave(domain, patch) {
+  const { error } = await db.rpc('mail_domain_save', { p: Object.assign({ domain: domain }, patch) });
+  if (error) { toast('Could not save: ' + error.message, true); return; }
+  toast('Saved ✓');
+  miLoadDomains();
 }
 
 

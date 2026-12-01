@@ -1108,6 +1108,12 @@
 
         <div class="or-card mb4" id="mi-status"><div class="empty">Loading…</div></div>
 
+        <div class="sl">Domains <div class="sl-line"></div></div>
+        <div class="or-card mb4">
+          <div class="or-sub" style="line-height:1.6;margin-bottom:10px">Warm-up runs in Mailpool. Set the day you turned it on for each domain: cold emails only go out from a domain once its "cold sending from" date has come (warm-up start + 21 days, or a date you set). A domain with no warm-up date never sends cold. Tests to yourself are not affected.</div>
+          <div id="mi-domains"><div class="empty">Loading…</div></div>
+        </div>
+
         <div class="sl">Inboxes <div class="sl-line"></div></div>
         <div class="or-card mb4">
           <div id="mi-list"><div class="empty">Loading…</div></div>
@@ -1154,7 +1160,7 @@
 
         <div class="sl">Warm-up <div class="sl-line"></div></div>
         <div class="or-card mb4">
-          <div class="or-sub" style="line-height:1.6;margin-bottom:10px">Each inbox emails our warm-up accounts (real Gmail addresses we own) and the other inboxes a few times a day, starting at 4 and adding 2 a day up to 20. The engine then logs into the receiving account, opens the email, moves it out of spam if it landed there, and replies to about a third. Healthy: mostly Inbox, very little Spam.</div>
+          <div class="or-sub" style="line-height:1.6;margin-bottom:10px"><b>Warm-up now runs in Mailpool, and Mission Control's own warm-up is off on every inbox.</b> Leave it off unless Mailpool's is not running: two warm-ups at once double the volume. How Mission Control's warm-up works: each inbox emails our warm-up accounts (real Gmail addresses we own) and the other inboxes a few times a day, starting at 4 and adding 2 a day up to 20. The engine then logs into the receiving account, opens the email, moves it out of spam if it landed there, and replies to about a third. Healthy: mostly Inbox, very little Spam.</div>
           <div id="mi-seeds"><div class="empty">Loading…</div></div>
           <div style="margin-top:10px"><button class="btn btn-sm" type="button" onclick="miSeedForm(true)">+ Add a warm-up account</button></div>
           <div id="mi-seed-form" style="display:none;margin-top:12px;border-top:1px solid var(--bd);padding-top:12px">
