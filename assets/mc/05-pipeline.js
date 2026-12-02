@@ -889,7 +889,7 @@ function openEditLead(l) {
   setVal('el-stage',l.stage);
   setVal('el-stage-orig',l.stage||'');
   setVal('el-value',l.value);
-  setVal('el-source',l.source);setVal('el-notes',l.notes);
+  setSourceKeep('el-source',l.source);setVal('el-notes',l.notes);
   setVal('el-contactable',l.contactable===true?'true':l.contactable===false?'false':'');
   // Sydney date: the UTC one is the day before for any morning contact.
   const lc = l.last_contact ? sydneyDate(l.last_contact) : '';
@@ -1066,4 +1066,16 @@ async function saveLead() {
   ['l-name','l-company','l-email','l-phone','l-value','l-notes'].forEach(id=>{$(id).value='';});
   setVal('l-stage','new_lead');
   closeModal('m-lead'); loadCRM(); toast('Lead saved ✓');
+}
+
+// Set a Source dropdown without losing a value it has no option for (e.g. a
+// lowercase 'website' from an online purchase): saving the form must never
+// silently change where a lead came from, since Meta reporting reads it.
+function setSourceKeep(id, v) {
+  const sel = $(id); if (!sel) return;
+  const val = v == null ? '' : String(v);
+  if (![...sel.options].some(o => o.value === val)) {
+    const o = document.createElement('option'); o.value = val; o.textContent = val; sel.appendChild(o);
+  }
+  sel.value = val;
 }

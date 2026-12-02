@@ -227,16 +227,40 @@ async function loadProspects() {
         '<td>' + jmEsc(labels[r.niche_key] || r.niche_key) + '</td>' +
         '<td>' + (r.email ? '<span style="font-family:var(--mono);font-size:13px">' + jmEsc(r.email) + '</span>' + verdict + src : '<span class="or-sub">no email yet</span>') + '</td>' +
         '<td>' + jmEsc(place || '-') + '<div class="or-sub">found ' + orDate(r.found_at) + '</div></td>' +
-        '<td>' + fit + '<span style="color:' + col + ';font-weight:500">' + jmEsc(OR_STATUS_LABEL[r.status] || r.status) + '</span>' +
-          (why ? '<div class="or-sub">' + jmEsc(why) + '</div>' : '') + '</td>' +
-        '<td style="text-align:right">' + (OR_UNDELETABLE.includes(r.status) ? '' :
-          '<button class="btn btn-xs btn-red" type="button" onclick="deleteProspect(\'' + orAttr(r.id) + '\')" title="Delete this prospect">✕</button>') + '</td>' +
+        '<td>' + fit + (r.won_at
+            ? '<span style="color:var(--grn);font-weight:700">won</span><div class="or-sub">' + orDate(r.won_at) + (Number(r.won_value) ? ' · ' + ostMoney(r.won_value) : '') + '</div>'
+            : '<span style="color:' + col + ';font-weight:500">' + jmEsc(OR_STATUS_LABEL[r.status] || r.status) + '</span>' +
+              (why ? '<div class="or-sub">' + jmEsc(why) + '</div>' : '')) + '</td>' +
+        '<td style="text-align:right;white-space:nowrap">' +
+          (r.won_at
+            ? '<button class="btn btn-xs" type="button" onclick="setProspectWon(\'' + orAttr(r.id) + '\', false)" title="Undo won">Undo won</button>'
+            : (OR_WINNABLE.includes(r.status) ? '<button class="btn btn-xs btn-p" type="button" onclick="setProspectWon(\'' + orAttr(r.id) + '\', true)" title="They signed up: count as a cold outreach win">Mark won</button>' : '')) +
+          (OR_UNDELETABLE.includes(r.status) ? '' :
+          ' <button class="btn btn-xs btn-red" type="button" onclick="deleteProspect(\'' + orAttr(r.id) + '\')" title="Delete this prospect">✕</button>') + '</td>' +
       '</tr>';
     }).join('');
     renderPager('or-pr-pager', orPrPage, Number(rows[0].total), function (p) { orPrPage = p; loadProspects(); });
   } catch (err) {
     tb.innerHTML = '<tr><td colspan="6" class="empty">Could not load prospects: ' + jmEsc(err.message || err) + '</td></tr>';
   }
+}
+
+// A positive reply that signed up (e.g. a pay-per-lead client closed on the
+// call) is won here, not in the Sales Pipeline.
+const OR_WINNABLE = ['contacted', 'replied', 'interested', 'converted'];
+async function setProspectWon(id, won) {
+  let value = null;
+  if (won) {
+    const v = prompt('Won: what have they paid so far, inc GST? (leave blank if unsure)', '');
+    if (v === null) return;
+    value = v.trim() ? parseFloat(v.replace(/[$,\s]/g, '')) : null;
+    if (value != null && !isFinite(value)) { toast('That amount is not a number', true); return; }
+  } else if (!confirm('Undo won for this prospect?')) return;
+  const { error } = await db.rpc('prospect_set_won', { p_id: id, p_won: won, p_value: value });
+  if (error) { toast('Could not save: ' + error.message, true); return; }
+  toast(won ? 'Marked won ✓' : 'Won removed');
+  loadProspects();
+  if (typeof loadOutreachStats === 'function' && $('ost-days')) loadOutreachStats();
 }
 
 async function deleteProspect(id) {
@@ -702,7 +726,9 @@ async function loadOutreachStats() {
   setText('ost-int', T.interested);
   setText('ost-int-sub', T.emailed ? ostPct(T.interested, T.emailed) + ' of emailed' : 'none yet');
   setText('ost-won', T.won);
-  setText('ost-won-sub', T.won ? ostMoney(T.won_value) + ' closed' : 'none yet');
+  // Closed-won rate: of the positive (interested) replies, how many signed up.
+  setText('ost-won-sub', T.won ? ostPct(T.won, T.interested) + ' of interested · ' + ostMoney(T.won_value) + ' closed'
+    : (T.interested ? '0% of interested' : 'none yet'));
 
   const cell = function (n, of) {
     return '<td>' + Number(n) + (of != null && Number(of) ? '<div class="or-sub">' + ostPct(n, of) + '</div>' : '') + '</td>';
@@ -711,7 +737,7 @@ async function loadOutreachStats() {
     return '<tr><td><strong>' + jmEsc(r.label) + '</strong></td>' +
       cell(r.found) + cell(r.with_email, r.found) + cell(r.verified, r.with_email) + cell(r.qualified, r.verified) +
       cell(r.emailed, r.qualified) + cell(r.replied, r.emailed) + cell(r.interested, r.emailed) +
-      '<td>' + Number(r.won) + (Number(r.won) ? '<div class="or-sub">' + ostMoney(r.won_value) + '</div>' : '') + '</td>' +
+      '<td>' + Number(r.won) + (Number(r.won) ? '<div class="or-sub">' + ostPct(r.won, r.interested) + ' of interested · ' + ostMoney(r.won_value) + '</div>' : '') + '</td>' +
       '<td>' + Number(r.bounced) + (Number(r.emailed) ? '<div class="or-sub" style="color:' + (r.bounced / r.emailed > 0.03 ? 'var(--red)' : 'var(--ink3)') + '">' + ostPct(r.bounced, r.emailed) + '</div>' : '') + '</td></tr>';
   }).join('') || '<tr><td colspan="10" class="empty">No niches.</td></tr>';
 
