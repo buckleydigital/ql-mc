@@ -633,7 +633,11 @@ function renderTaskList(id, list) {
       </div>
       <button class="tdel" type="button" data-task-id="${t.id}" title="Delete task" aria-label="Delete task">✕</button>
     </div>`).join('');
-  // One click deletes: the task goes from the list at once, no confirm.
+  // A task waiting to be deleted (Undo still showing) stays hidden on a refresh.
+  if (typeof _pendingTaskDeletes !== 'undefined') _pendingTaskDeletes.forEach((p, tid) => {
+    const r = $('ti-' + tid); if (r) { r.style.display = 'none'; p.row = r; }
+  });
+  // One click on ✕ hides the task and offers Undo; see quickDeleteTask.
   el.querySelectorAll('.tdel[data-task-id]').forEach(btn => {
     btn.addEventListener('click', e => { e.stopPropagation(); quickDeleteTask(btn.dataset.taskId); });
   });
@@ -667,16 +671,50 @@ async function deleteTask() {
   if (error) { toast('Error: '+error.message,true); return; }
   closeModal('m-edit-task'); loadTasks(); toast('Task deleted');
 }
-async function quickDeleteTask(id) {
+// One click on ✕ hides the task and offers Undo for a few seconds; the delete
+// only goes to the database once that time is up. Leaving or reloading the
+// page before then sends any waiting delete straight away.
+const TASK_UNDO_MS = 5000;
+const _pendingTaskDeletes = new Map();
+async function commitTaskDelete(id) {
+  const p = _pendingTaskDeletes.get(String(id)); if (!p) return;
+  _pendingTaskDeletes.delete(String(id)); clearTimeout(p.timer);
+  const {error} = await db.from('tasks').delete().eq('id', id);
+  if (error) { if (p.row) p.row.style.display = ''; toast('Error: ' + error.message, true); return; }
+  _taskMap.delete(String(id));
+  if (p.row) p.row.remove();
+}
+function undoTaskDelete(id) {
+  const p = _pendingTaskDeletes.get(String(id)); if (!p) return;
+  _pendingTaskDeletes.delete(String(id)); clearTimeout(p.timer);
+  if (p.row) p.row.style.display = '';
+  updateTaskCount();
+  const t = $('ql-toast'); if (t) t.remove();
+}
+function updateTaskCount() {
+  if ($('task-list')) setText('task-count', [...document.querySelectorAll('#task-list .task-item:not(.done)')].filter(r => r.style.display !== 'none').length);
+}
+function quickDeleteTask(id) {
   const row = $('ti-' + id);
   if (row) row.style.display = 'none';
-  const {error} = await db.from('tasks').delete().eq('id', id);
-  if (error) { if (row) row.style.display = ''; toast('Error: ' + error.message, true); return; }
-  _taskMap.delete(String(id));
-  if (row) row.remove();
-  if ($('task-list')) setText('task-count', document.querySelectorAll('#task-list .task-item:not(.done)').length);
-  toast('Task deleted');
+  updateTaskCount();
+  const timer = setTimeout(() => commitTaskDelete(id), TASK_UNDO_MS);
+  _pendingTaskDeletes.set(String(id), {row, timer});
+  // A toast with an Undo button, shown for as long as the delete waits.
+  const old = $('ql-toast'); if (old) old.remove();
+  const t = document.createElement('div');
+  t.id = 'ql-toast';
+  t.style.cssText = 'background:var(--s1);color:var(--ink);border:1px solid var(--bd2);letter-spacing:.04em;display:flex;align-items:center;gap:14px;pointer-events:auto';
+  const msg = document.createElement('span'); msg.textContent = 'Task deleted';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.textContent = 'Undo';
+  btn.style.cssText = 'background:var(--acc);color:#fff;border:none;border-radius:6px;padding:5px 12px;font:inherit;font-weight:600;cursor:pointer';
+  btn.addEventListener('click', () => undoTaskDelete(id));
+  t.append(msg, btn);
+  document.body.appendChild(t);
+  setTimeout(() => { if (t.isConnected) t.remove(); }, TASK_UNDO_MS);
 }
+window.addEventListener('pagehide', () => { for (const id of [..._pendingTaskDeletes.keys()]) commitTaskDelete(id); });
 async function toggleTask(id, currentDone) {
   const {error} = await db.from('tasks').update({done:!currentDone,updated_at:now()}).eq('id',id);
   if (error) { toast('Error: '+error.message,true); return; }
