@@ -631,7 +631,12 @@ function renderTaskList(id, list) {
           ${t.linked_name ? `<span class="tag" style="background:rgba(245,166,35,.07);color:var(--amb);border:1px solid rgba(245,166,35,.2);max-width:120px;overflow:hidden;text-overflow:ellipsis" title="${esc(t.linked_name)}">⇢ ${esc(t.linked_name.replace(/^\[.*?\]\s*/,''))}</span>` : ''}
         </div>
       </div>
+      <button class="tdel" type="button" data-task-id="${t.id}" title="Delete task" aria-label="Delete task">✕</button>
     </div>`).join('');
+  // One click deletes: the task goes from the list at once, no confirm.
+  el.querySelectorAll('.tdel[data-task-id]').forEach(btn => {
+    btn.addEventListener('click', e => { e.stopPropagation(); quickDeleteTask(btn.dataset.taskId); });
+  });
   el.querySelectorAll('.tcb[data-task-id]').forEach(cb => {
     cb.addEventListener('click', () => toggleTask(cb.dataset.taskId, cb.dataset.done === '1'));
   });
@@ -661,6 +666,16 @@ async function deleteTask() {
   const {error} = await db.from('tasks').delete().eq('id',id);
   if (error) { toast('Error: '+error.message,true); return; }
   closeModal('m-edit-task'); loadTasks(); toast('Task deleted');
+}
+async function quickDeleteTask(id) {
+  const row = $('ti-' + id);
+  if (row) row.style.display = 'none';
+  const {error} = await db.from('tasks').delete().eq('id', id);
+  if (error) { if (row) row.style.display = ''; toast('Error: ' + error.message, true); return; }
+  _taskMap.delete(String(id));
+  if (row) row.remove();
+  if ($('task-list')) setText('task-count', document.querySelectorAll('#task-list .task-item:not(.done)').length);
+  toast('Task deleted');
 }
 async function toggleTask(id, currentDone) {
   const {error} = await db.from('tasks').update({done:!currentDone,updated_at:now()}).eq('id',id);
