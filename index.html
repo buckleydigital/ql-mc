@@ -1738,13 +1738,12 @@
     </div>
     <div class="frow"><label class="flabel">Build Fee (AUD)</label><input class="fi" id="l-value" type="number" placeholder="e.g. 1500"></div>
     <div class="frow"><label class="flabel">Source</label>
-      <!-- Manual entry is selected: a default nobody notices is the one that
-           ends up on the record, and only leads marked Meta send conversion
-           events to Meta. Meta lead-form leads arrive from Make already
-           marked Meta; pick Meta here only for a lead that came from a Meta ad. -->
+      <!-- Meta is selected: Meta is where this pipeline's leads come from.
+           Change it for a lead that came from somewhere else, since only
+           leads marked Meta send conversion events to Meta. -->
       <select class="fs" id="l-source">
-        <option value="manual" selected>Manual entry</option>
-        <option value="Meta">Meta</option><option value="Website">Website (ql-site)</option>
+        <option value="Meta" selected>Meta</option><option value="Website">Website (ql-site)</option>
+        <option value="manual">Manual entry</option>
         <option value="inbound">Inbound</option>
         <option value="outbound">Outbound</option><option value="referral">Referral</option>
         <option value="cold_email">Cold Email</option><option value="linkedin">LinkedIn</option>
