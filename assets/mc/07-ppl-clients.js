@@ -45,7 +45,7 @@ function renderPPL(clients, ytdLeads=0, campaigns=[]) {
         return `
         <div class="kcard" id="kc-ppl-${esc(String(c.id))}" data-client-id="${esc(String(c.id))}" data-client-type="ppl">
           <div class="kcard-name">${esc(c.company_name)}</div>
-          <div class="kcard-meta">${esc(c.niche||'')} · ${c.leads_delivered||0} delivered · ${c.total_leads_purchased||0} purchased</div>
+          <div class="kcard-meta">${esc(c.niche||'')} · ${c.leads_delivered||0} delivered · ${c.ppl_payg?'pay as you go (charged per lead)':(c.total_leads_purchased||0)+' purchased'}</div>
           ${c.cx_score!=null?`<div style="font-size:12px;font-family:var(--mono);margin-top:2px;color:${c.cx_score>=8?'var(--grn)':c.cx_score>=5?'var(--amb)':'var(--red)'}">CX ${c.cx_score}/10</div>`:''}
           ${c.phone?`<div class="kcard-phone">${esc(c.phone)}</div>`:''}
           ${c.meta_cpl?`<div class="kcard-val">CPL $${Number(c.meta_cpl).toFixed(2)}</div>`:''}
@@ -66,7 +66,8 @@ function renderPPL(clients, ytdLeads=0, campaigns=[]) {
   clients.forEach(c => { CLIENT_CACHE[c.id] = c; });
   const stageOrder=s=>s==='active_client'?0:s==='paused'?1:2;
   tb.innerHTML=[...clients].sort((a,b)=>stageOrder(a.stage)-stageOrder(b.stage)).map(c=>{
-    const leadsRem=(c.total_leads_purchased||0)-(c.leads_delivered||0)+(c.leads_scrubbed||0);
+    // Pay as you go has no lead count: each lead is charged as it is delivered.
+    const leadsRem=c.ppl_payg?0:(c.total_leads_purchased||0)-(c.leads_delivered||0)+(c.leads_scrubbed||0);
     const balRem=leadsRem*(c.lead_price||0);
     const reordBadge=c.has_reordered
       ?`<button class="badge bg-grn order-log-toggle" data-client-id="${esc(String(c.id))}" style="cursor:pointer;border:none;background:rgba(46,204,138,.12);color:var(--grn);padding:2px 7px;border-radius:3px;font-size:12px;font-family:var(--mono)">Yes ▾</button>`
@@ -75,7 +76,7 @@ function renderPPL(clients, ytdLeads=0, campaigns=[]) {
     const marginBadge=cplAlert==='danger'?` <span style="color:var(--red);font-size:12px;font-family:var(--mono)">⚠ losing</span>`:cplAlert==='warning'?` <span style="color:var(--amb);font-size:12px;font-family:var(--mono)">⚠ low</span>`:'';
     const dueReorder=c.stage==='active_client'&&c.total_leads_purchased>0&&(c.leads_delivered||0)/c.total_leads_purchased>=0.75;
     const scrubNote=(c.leads_scrubbed||0)>0?` <span style="font-size:12px;color:var(--amb);font-family:var(--mono)" title="${c.leads_scrubbed} scrubbed">✂${c.leads_scrubbed}</span>`:'';
-    const remHtml=leadsRem>0?`${leadsRem}${scrubNote}${dueReorder?' <span style="font-size:12px;color:var(--amb);font-family:var(--mono)">↻</span>':''}`:'✓';
+    const remHtml=c.ppl_payg?'PAYG':leadsRem>0?`${leadsRem}${scrubNote}${dueReorder?' <span style="font-size:12px;color:var(--amb);font-family:var(--mono)">↻</span>':''}`:'✓';
     return `
     <tr data-client-id="${esc(String(c.id))}" data-client-type="ppl" class="client-row" style="cursor:pointer">
       <td><strong>${esc(c.company_name)}</strong></td>
@@ -84,8 +85,8 @@ function renderPPL(clients, ytdLeads=0, campaigns=[]) {
       <td>${esc(c.niche||'-')}</td>
       <td>${c.leads_mtd||0}</td>
       <td style="color:var(--grn);font-weight:500">${c.leads_delivered||0}</td>
-      <td>${c.total_leads_purchased||0}</td>
-      <td style="color:${leadsRem>0?'var(--amb)':'var(--ink3)'};font-weight:500">${remHtml}</td>
+      <td>${c.ppl_payg?'PAYG':c.total_leads_purchased||0}</td>
+      <td style="color:${leadsRem>0||c.ppl_payg?'var(--amb)':'var(--ink3)'};font-weight:500">${remHtml}</td>
       <td>${fmtCpl(c.lead_price)}${marginBadge}</td>
       <td style="color:${balRem>0?'var(--red)':'var(--grn)'};font-weight:500">${balRem>0?fmt(balRem):'-'}</td>
       <td>${c.pct_sold?Number(c.pct_sold).toFixed(1)+'%':'-'}</td>
