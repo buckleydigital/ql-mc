@@ -177,7 +177,7 @@ function setSentFilter(kind, btn) {
 function renderSentEmails() {
   const week = Date.now() - 7 * 86400000;
   setText('sm-total', _sentMail.length || '-');
-  setText('sm-info', _sentMail.filter(r => r.kind === 'info' || r.kind === 'info_5k' || r.kind === 'guarantee').length || '-');
+  setText('sm-info', _sentMail.filter(r => r.kind === 'info' || r.kind === 'info_5k').length || '-');
   setText('sm-followup', _sentMail.filter(r => r.kind === 'followup').length || '-');
   setText('sm-week', _sentMail.filter(r => new Date(r.sent_at).getTime() >= week).length || '-');
 
@@ -204,8 +204,8 @@ function renderSentEmails() {
   renderPager('sm-pager', _sentPage, rows.length, p => { _sentPage = p; renderSentEmails(); });
 }
 function emailKindBadge(kind) {
-  const label = ({info:'Offer', guarantee:'Guarantee offer', info_5k:'Old 5K offer', followup:'Follow-up', no_answer:'No answer', campaign:'Campaign'})[kind] || kind;
-  return `<span class="badge ${kind === 'info' || kind === 'guarantee' ? 'bg-blu' : kind === 'no_answer' ? 'bg-amb' : 'bg-vio'}">${esc(label)}</span>`;
+  const label = ({info:'Offer', info_5k:'Old 5K offer', followup:'Follow-up', no_answer:'No answer', campaign:'Campaign'})[kind] || kind;
+  return `<span class="badge ${kind === 'info' ? 'bg-blu' : kind === 'no_answer' ? 'bg-amb' : 'bg-vio'}">${esc(label)}</span>`;
 }
 function viewSentEmail(id) {
   const r = _sentMail.find(x => x.id === id) || _leadMail.find(x => x.id === id); if (!r) return;
@@ -276,10 +276,13 @@ function firstName(name) {
   return n.split(/\s+/)[0];
 }
 // Placeholders with no value are dropped along with the space they leave, so a
-// missing company never shows up as "Following up - ".
+// missing company never shows up as "Following up - ", and a blank guarantee
+// leaves no empty gap in the email.
 function mergeTemplate(text, vals) {
   return String(text || '')
-    .replace(/\{(first_name|company_name|rep_name|rep_email)\}/g, (_, k) => vals[k] || '')
+    .replace(/\{(first_name|company_name|rep_name|rep_email|guarantee)\}/g, (_, k) => vals[k] || '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+([,.;:!?])/g, '$1')
     .replace(/ -\s*$/gm, '')
@@ -288,7 +291,7 @@ function mergeTemplate(text, vals) {
 // Templates by niche. sales_email_templates is the default every niche gets;
 // sales_email_template_niches holds a niche's own version of any of them.
 // Niches are matched in lower case, so "Solar" on a lead finds "solar".
-const TPL_KINDS = ['info', 'info_5k', 'guarantee', 'followup', 'onboarding', 'handoff'];
+const TPL_KINDS = ['info', 'info_5k', 'followup', 'onboarding', 'handoff'];
 // One key per trade, whatever a lead's niche was typed as, so "Renovation",
 // "Solar & batteries" or "Air conditioning" all find their trade's emails.
 const NICHE_ALIASES = [
@@ -338,7 +341,7 @@ let _tplNiche = '';          // the niche being edited; '' is the default
 let _tplExtraNiches = [];    // added here but not saved yet
 async function loadEmailTemplates(fromSelect) {
   if (fromSelect === true) _tplNiche = $('tpl-niche').value;
-  else { _emailTpls = null; loadNoAnswerEmail(); }
+  else { _emailTpls = null; loadNoAnswerEmail(); loadGuaranteeText(); }
   const tpls = await ensureEmailTemplates(); if (!tpls) return;
   const list = knownNiches(tpls);
   if (_tplNiche && !list.includes(_tplNiche)) list.push(_tplNiche);
@@ -350,13 +353,6 @@ async function loadEmailTemplates(fromSelect) {
     const t = own[k] || tpls.base[k];
     setVal('tpl-' + k + '-subject', t?.subject || '');
     setVal('tpl-' + k + '-body', t?.body || '');
-    // The guarantee email has no default, only one per niche: say so rather
-    // than show two empty boxes.
-    if (k === 'guarantee' && $('tpl-guarantee-body')) {
-      $('tpl-guarantee-body').placeholder = !t && !_tplNiche
-        ? 'The guarantee offer has a version per niche, not a default. Pick a niche in the Niche box at the top of this page to see and edit it.'
-        : '';
-    }
     setText('tpl-' + k + '-note', _tplNiche && !own[k]
       ? `Showing the default. Save to give ${nicheName(_tplNiche)} its own version.`
       : t?.updated_at ? 'Last saved ' + new Date(t.updated_at).toLocaleString('en-AU') : '');
@@ -385,6 +381,25 @@ async function deleteTemplateNiche() {
   loadEmailTemplates(false);
   toast('Deleted ✓');
 }
+// The guarantee: one setting in business_settings, filled in for {guarantee}.
+// Empty means no guarantee, and the emails leave it out.
+async function loadGuaranteeText() {
+  const { data, error } = await db.from('business_settings').select('guarantee_text').limit(1).maybeSingle();
+  if (error) return;
+  _guaranteeText = data?.guarantee_text || '';
+  setVal('tpl-guarantee-text', _guaranteeText);
+}
+async function saveGuaranteeText() {
+  const val = $('tpl-guarantee-text').value.trim();
+  const existing = await db.from('business_settings').select('id').limit(1).single();
+  if (!existing.data) { toast('Save Business Settings once first', true); return; }
+  const { error } = await db.from('business_settings').update({ guarantee_text: val || null, updated_at: now() }).eq('id', existing.data.id);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  _guaranteeText = val;
+  setText('tpl-guarantee-note', 'Last saved just now');
+  toast(val ? 'Guarantee saved ✓' : 'Guarantee cleared: emails go out without one ✓');
+}
+
 // The automatic no-answer follow-ups live in business_settings, not
 // sales_email_templates: they have their own on/off and days, and only
 // pipeline-no-answer-email sends them. Day 1, 3, 7 and 10, a text and an email.
@@ -448,7 +463,7 @@ function renderLeadEmailButtons(l) {
   const hasEmail = !!(l.email || '').trim();
   const infoSent = !!l.info_sent_at, fupSent = !!l.followup_sent_at, fiveSent = !!l.info_5k_sent_at;
 
-  // One offer per lead: the offer email (Standard and Growth in one), or the
+  // One offer per lead: the offer email (Standard and Custom in one), or the
   // old 5K one if that went before the two were merged.
   const offerSent = infoSent || fiveSent;
   info.textContent = offerSent ? 'Offer Sent' : 'Send Offer';
@@ -463,16 +478,6 @@ function renderLeadEmailButtons(l) {
     five.style.cursor = five.disabled ? 'default' : '';
   }
 
-  // The guarantee offer: its own email, once per lead, whether or not the
-  // standard offer has gone.
-  const gua = $('el-send-guarantee'), guaSent = !!l.guarantee_sent_at;
-  if (gua) {
-    gua.textContent = guaSent ? 'Guarantee Offer Sent' : 'Send Guarantee Offer';
-    gua.disabled = guaSent || !hasEmail;
-    gua.style.opacity = gua.disabled ? '.5' : '';
-    gua.style.cursor = gua.disabled ? 'default' : '';
-  }
-
   // Always offered, whether or not the info email went through this dashboard -
   // the ones sent by hand still need following up.
   fup.style.display = '';
@@ -485,7 +490,6 @@ function renderLeadEmailButtons(l) {
   const parts = [];
   if (infoSent) parts.push('Offer sent ' + when(l.info_sent_at));
   if (fiveSent) parts.push('5K offer sent ' + when(l.info_5k_sent_at));
-  if (guaSent) parts.push('Guarantee offer sent ' + when(l.guarantee_sent_at));
   if (fupSent) parts.push('Follow-up sent ' + when(l.followup_sent_at));
   if (l.no_answer_email_sent_at) parts.push('No-answer email sent ' + when(l.no_answer_email_sent_at));
   note.textContent = !hasEmail ? 'No email address on this lead' : parts.join(' · ');
@@ -498,7 +502,7 @@ function renderLeadEmailButtons(l) {
   }
 }
 
-const SEND_TITLES = { info: 'Send Offer', info_5k: 'Send 5K Offer', guarantee: 'Send Guarantee Offer', followup: 'Send Follow-Up' };
+const SEND_TITLES = { info: 'Send Offer', info_5k: 'Send 5K Offer', followup: 'Send Follow-Up' };
 // The draft being sent: the raw template, so it can be re-filled when an admin
 // changes who it is sent as, and whether it has been edited since.
 let _seDraft = null;
@@ -521,6 +525,7 @@ async function sendAsIdentity(userId, session) {
 // The From name: the one in Business Settings with {rep_name} filled in, or
 // "{rep_name} at QuoteLeads". With no rep name, just the rest of it.
 let _salesFromNameTpl = null;
+let _guaranteeText = null;
 function fromNameFor(repName) {
   const t = String(_salesFromNameTpl || '').trim() || '{rep_name} at QuoteLeads';
   return repName ? t.replace(/\{rep_name\}/g, repName)
@@ -534,6 +539,7 @@ function fillSendDraft(identity) {
     company_name: (lead.company || '').trim(),
     rep_name:     identity.name,
     rep_email:    identity.email,
+    guarantee:    (_guaranteeText || '').trim(),
   };
   setVal('se-replyto', vals.rep_email || '');
   setVal('se-fromname', fromNameFor(identity.name));
@@ -552,23 +558,17 @@ async function openSendEmail(kind) {
   // default. Any niche with a version of it can be picked instead.
   const lk = nicheKey(lead.niche);
   const withKind = Object.keys(tpls.niches).filter(n => tpls.niches[n][kind]).sort();
-  let tpl = pickTemplate(tpls, kind, lead.niche);
-  // The guarantee is per niche (its number and page differ) and has no
-  // default, so a lead with no matching niche starts on the first one and
-  // the rep picks the right one.
-  let pickNiche = withKind.includes(lk) ? lk : '';
-  if (!tpl && withKind.length) {
-    pickNiche = withKind[0];
-    tpl = tpls.niches[pickNiche][kind];
-    toast((lk ? nicheName(lk) + ' has' : 'This lead has no niche, so it has') + ' no guarantee version. Showing ' + nicheName(pickNiche) + ': pick the right niche before sending.', true);
-  }
+  const tpl = pickTemplate(tpls, kind, lead.niche);
+  const pickNiche = withKind.includes(lk) ? lk : '';
   if (!tpl) { toast('No ' + (SEND_TITLES[kind] || kind).replace(/^Send /, '') + ' template saved yet', true); return; }
   $('se-niche').innerHTML = (tpls.base[kind] ? '<option value="">Default (all niches)</option>' : '')
     + withKind.map(n => `<option value="${esc(n)}">${esc(nicheName(n))}</option>`).join('');
   $('se-niche').value = pickNiche;
-  if (_salesFromNameTpl === null) {
-    const { data: bs } = await db.from('business_settings').select('sales_from_name').limit(1).maybeSingle();
+  // Fetched each time, so a guarantee changed a minute ago is the one sent.
+  {
+    const { data: bs } = await db.from('business_settings').select('sales_from_name,guarantee_text').limit(1).maybeSingle();
     _salesFromNameTpl = bs?.sales_from_name || '';
+    _guaranteeText = bs?.guarantee_text || '';
   }
 
   const { data: { session } } = await db.auth.getSession();
@@ -667,12 +667,11 @@ async function sendSalesEmail() {
       const at = out.sent_at || now();
       if (kind === 'info') l.info_sent_at = at;
       else if (kind === 'info_5k') l.info_5k_sent_at = at;
-      else if (kind === 'guarantee') l.guarantee_sent_at = at;
       else l.followup_sent_at = at;
       renderLeadEmailButtons(l);
     }
     closeSendEmail();
-    toast(({ info: 'Offer sent ✓', info_5k: '5K offer sent ✓', guarantee: 'Guarantee offer sent ✓' })[kind] || 'Follow-up sent ✓');
+    toast(({ info: 'Offer sent ✓', info_5k: '5K offer sent ✓' })[kind] || 'Follow-up sent ✓');
     loadCRM();
   } catch (e) {
     toast('Could not send: ' + (e.message || e), true);
