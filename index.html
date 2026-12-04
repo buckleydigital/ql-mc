@@ -455,7 +455,7 @@
           <span style="font-size:12px;color:var(--ink3);margin-right:4px">Show:</span>
           <button class="btn btn-xs sm-filter active" data-kind="" onclick="setSentFilter('',this)">All</button>
           <button class="btn btn-xs sm-filter" data-kind="info" onclick="setSentFilter('info',this)">Offer</button>
-          <button class="btn btn-xs sm-filter" data-kind="info_5k" onclick="setSentFilter('info_5k',this)">Old 5K Offer</button>
+          <button class="btn btn-xs sm-filter" data-kind="info_5k" onclick="setSentFilter('info_5k',this)">Growth Offer</button>
           <button class="btn btn-xs sm-filter" data-kind="followup" onclick="setSentFilter('followup',this)">Follow-up</button>
         </div>
         <div class="twrap">
@@ -500,7 +500,7 @@
           <span id="tpl-guarantee-note" style="font-size:12px;color:var(--ink3)"></span>
         </div>
 
-        <div class="sl">Offer Email (Standard and Custom) <div class="sl-line"></div></div>
+        <div class="sl">Offer Email (Send Offer: one service, one area) <div class="sl-line"></div></div>
         <div class="frow"><label class="flabel">Subject</label><input class="fi" id="tpl-info-subject"></div>
         <div class="frow"><label class="flabel">Body</label><textarea class="fta" id="tpl-info-body" style="min-height:300px;line-height:1.6"></textarea></div>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:22px">
@@ -508,12 +508,12 @@
           <span id="tpl-info-note" style="font-size:12px;color:var(--ink3)"></span>
         </div>
 
-        <div style="display:none"><!-- The 5K offer is now part of the one offer email; kept only for old sends. -->
-        <div class="sl">5K Offer Email <div class="sl-line"></div></div>
+        <div><!-- Send Growth Offer on a lead: 2+ services and/or 2+ areas. -->
+        <div class="sl">Growth Offer Email (Send Growth Offer: 2+ services or areas) <div class="sl-line"></div></div>
         <div class="frow"><label class="flabel">Subject</label><input class="fi" id="tpl-info_5k-subject"></div>
         <div class="frow"><label class="flabel">Body</label><textarea class="fta" id="tpl-info_5k-body" style="min-height:300px;line-height:1.6"></textarea></div>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:22px">
-          <button class="btn btn-p btn-sm" onclick="saveEmailTemplate('info_5k')">Save 5K offer</button>
+          <button class="btn btn-p btn-sm" onclick="saveEmailTemplate('info_5k')">Save Growth offer</button>
           <span id="tpl-info_5k-note" style="font-size:12px;color:var(--ink3)"></span>
         </div>
         </div>
@@ -2218,6 +2218,7 @@
     <div class="sl" style="margin-top:4px">Emails <div class="sl-line"></div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px">
       <button class="btn btn-sm" id="el-send-info" onclick="openSendEmail('info')">Send Offer</button>
+      <button class="btn btn-sm" id="el-send-5k" onclick="openSendEmail('info_5k')" title="2+ services or 2+ areas: $5,000 + GST build">Send Growth Offer</button>
       <button class="btn btn-sm" id="el-send-followup" onclick="openSendEmail('followup')" style="display:none">Follow Up</button>
       <button class="btn btn-sm" id="el-send-onboarding" onclick="openSendOnboarding()" style="display:none;border-color:rgba(46,204,138,.35);color:var(--grn)">Send Onboarding + Invoice</button>
       <button class="btn btn-sm" id="el-sent-emails" onclick="openLeadEmails()">Sent emails</button>
@@ -3252,7 +3253,7 @@
 <script src="assets/mc/02-ppl-leads-tasks.js?v=20261117b"></script>
 <script src="assets/mc/03-pipeline-board.js?v=20261117b"></script>
 <script src="assets/mc/04-scoreboard.js?v=20261126b"></script>
-<script src="assets/mc/05-pipeline.js?v=20261204b"></script>
+<script src="assets/mc/05-pipeline.js?v=20261204c"></script>
 <script src="assets/mc/06-hiring.js?v=20261117b"></script>
 <script src="assets/mc/07-ppl-clients.js?v=20261117b"></script>
 <script src="assets/mc/08-broadcast.js?v=20261117b"></script>

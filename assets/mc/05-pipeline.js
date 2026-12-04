@@ -204,7 +204,7 @@ function renderSentEmails() {
   renderPager('sm-pager', _sentPage, rows.length, p => { _sentPage = p; renderSentEmails(); });
 }
 function emailKindBadge(kind) {
-  const label = ({info:'Offer', info_5k:'Old 5K offer', followup:'Follow-up', no_answer:'No answer', campaign:'Campaign'})[kind] || kind;
+  const label = ({info:'Offer', info_5k:'Growth offer', followup:'Follow-up', no_answer:'No answer', campaign:'Campaign'})[kind] || kind;
   return `<span class="badge ${kind === 'info' ? 'bg-blu' : kind === 'no_answer' ? 'bg-amb' : 'bg-vio'}">${esc(label)}</span>`;
 }
 function viewSentEmail(id) {
@@ -463,8 +463,9 @@ function renderLeadEmailButtons(l) {
   const hasEmail = !!(l.email || '').trim();
   const infoSent = !!l.info_sent_at, fupSent = !!l.followup_sent_at, fiveSent = !!l.info_5k_sent_at;
 
-  // One offer per lead: the offer email (Standard and Custom in one), or the
-  // old 5K one if that went before the two were merged.
+  // One offer per lead: Send Offer (Standard: one service, one area) or Send
+  // Growth Offer (2+ services and/or 2+ areas, $5,000 + GST build). Whichever
+  // goes first, the other is greyed out.
   const offerSent = infoSent || fiveSent;
   info.textContent = offerSent ? 'Offer Sent' : 'Send Offer';
   info.disabled = offerSent || !hasEmail;
@@ -472,7 +473,7 @@ function renderLeadEmailButtons(l) {
   info.style.cursor = info.disabled ? 'default' : '';
   const five = $('el-send-5k');
   if (five) {
-    five.textContent = fiveSent ? '5K Offer Sent' : 'Send 5K Offer';
+    five.textContent = fiveSent ? 'Growth Offer Sent' : 'Send Growth Offer';
     five.disabled = offerSent || !hasEmail;
     five.style.opacity = five.disabled ? '.5' : '';
     five.style.cursor = five.disabled ? 'default' : '';
@@ -489,7 +490,7 @@ function renderLeadEmailButtons(l) {
   const when = d => new Date(d).toLocaleDateString('en-AU');
   const parts = [];
   if (infoSent) parts.push('Offer sent ' + when(l.info_sent_at));
-  if (fiveSent) parts.push('5K offer sent ' + when(l.info_5k_sent_at));
+  if (fiveSent) parts.push('Growth offer sent ' + when(l.info_5k_sent_at));
   if (fupSent) parts.push('Follow-up sent ' + when(l.followup_sent_at));
   if (l.no_answer_email_sent_at) parts.push('No-answer email sent ' + when(l.no_answer_email_sent_at));
   if (l.onboarding_sent_at) parts.push('Onboarding + invoice sent ' + when(l.onboarding_sent_at));
@@ -513,7 +514,7 @@ function renderLeadEmailButtons(l) {
   }
 }
 
-const SEND_TITLES = { info: 'Send Offer', info_5k: 'Send 5K Offer', followup: 'Send Follow-Up' };
+const SEND_TITLES = { info: 'Send Offer', info_5k: 'Send Growth Offer', followup: 'Send Follow-Up' };
 // The draft being sent: the raw template, so it can be re-filled when an admin
 // changes who it is sent as, and whether it has been edited since.
 let _seDraft = null;
@@ -682,7 +683,7 @@ async function sendSalesEmail() {
       renderLeadEmailButtons(l);
     }
     closeSendEmail();
-    toast(({ info: 'Offer sent ✓', info_5k: '5K offer sent ✓' })[kind] || 'Follow-up sent ✓');
+    toast(({ info: 'Offer sent ✓', info_5k: 'Growth offer sent ✓' })[kind] || 'Follow-up sent ✓');
     loadCRM();
   } catch (e) {
     toast('Could not send: ' + (e.message || e), true);
