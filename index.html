@@ -2723,13 +2723,24 @@
     <div class="frow"><label class="flabel">To</label><input class="fi" id="so-to" type="email" inputmode="email" autocomplete="off"></div>
     <div class="frow"><label class="flabel">Subject</label><input class="fi" id="so-subject"></div>
     <div class="frow"><label class="flabel">Message</label><textarea class="fta" id="so-body" rows="12"></textarea></div>
-    <div class="msub" style="margin-top:4px">The invoice is created and attached as a PDF. Replies come back to the lead's rep. Nothing is sent until you press Send, and it can only be sent once.</div>
+    <div class="msub" style="margin-top:4px">The invoice is created and attached as a PDF, and contact@quoteleads.com.au is CC'd. Replies come back to the lead's rep. Nothing is sent until you press Send, and it can only be sent once.</div>
     <div class="macts">
       <button class="btn" onclick="previewOnboardingInvoice()">Preview invoice PDF</button>
       <div style="flex:1"></div>
       <button class="btn" onclick="closeSendOnboarding()">Cancel</button>
       <button class="btn btn-p" id="so-send" onclick="sendOnboarding()">Send</button>
     </div>
+  </div>
+</div>
+
+<!-- Shown while an onboarding + invoice is sending: the PDF is built in this
+     tab, so it has to stay open. Not an .overlay, so a click can't dismiss it. -->
+<div id="so-sending" role="alertdialog" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(3,6,14,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px">
+  <div class="modal" style="max-width:380px;text-align:center">
+    <div style="margin:4px 0 12px"><span class="spin" style="width:28px;height:28px;border-width:3px"></span></div>
+    <h2 style="margin-bottom:6px">Sending onboarding + invoice…</h2>
+    <div class="msub" id="so-sending-step">Creating the invoice</div>
+    <div class="msub" style="margin-top:10px;font-weight:600">Keep this tab open until it's finished.</div>
   </div>
 </div>
 
@@ -3241,7 +3252,7 @@
 <script src="assets/mc/02-ppl-leads-tasks.js?v=20261117b"></script>
 <script src="assets/mc/03-pipeline-board.js?v=20261117b"></script>
 <script src="assets/mc/04-scoreboard.js?v=20261126b"></script>
-<script src="assets/mc/05-pipeline.js?v=20261204a"></script>
+<script src="assets/mc/05-pipeline.js?v=20261204b"></script>
 <script src="assets/mc/06-hiring.js?v=20261117b"></script>
 <script src="assets/mc/07-ppl-clients.js?v=20261117b"></script>
 <script src="assets/mc/08-broadcast.js?v=20261117b"></script>

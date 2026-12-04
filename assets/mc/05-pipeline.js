@@ -778,6 +778,20 @@ async function previewOnboardingInvoice() {
   await downloadInvoicePDF({ ...onboardingInvoice(), invoice_number: 'PREVIEW' });
 }
 
+// While sending: a popup the closer can't click away, and the browser asks
+// before the tab is closed or reloaded, because the PDF is built here.
+const _soBlockUnload = (e) => { e.preventDefault(); e.returnValue = ''; };
+function onboardingSending(step) {
+  const el = $('so-sending');
+  if (step) {
+    setText('so-sending-step', step);
+    if (el.style.display !== 'flex') { el.style.display = 'flex'; window.addEventListener('beforeunload', _soBlockUnload); }
+  } else {
+    el.style.display = 'none';
+    window.removeEventListener('beforeunload', _soBlockUnload);
+  }
+}
+
 async function sendOnboarding() {
   if (!_soLead) return;
   const to = $('so-to').value.trim();
@@ -787,6 +801,7 @@ async function sendOnboarding() {
   if (!(parseFloat($('so-amount').value) > 0)) { toast('Enter the build fee', true); return; }
   const btn = $('so-send');
   btn.disabled = true; btn.textContent = 'Sending...';
+  onboardingSending('Creating the invoice');
   try {
     // Reuse this lead's unsent build invoice if an earlier try got that far.
     const payload = onboardingInvoice();
@@ -797,7 +812,9 @@ async function sendOnboarding() {
       : await db.from('invoices').insert(payload).select().single();
     if (res.error) throw new Error(res.error.message);
     const inv = res.data;
+    onboardingSending('Building the invoice PDF');
     const pdf = await downloadInvoicePDF(inv, false, true);
+    onboardingSending('Sending the email');
     const { data: { session } } = await db.auth.getSession();
     if (!session) throw new Error('Not logged in');
     const r = await fetch(_ep + '/functions/v1/send-invoice', {
@@ -809,11 +826,13 @@ async function sendOnboarding() {
     if (!r.ok || !out.ok) throw new Error(out.error || ('send-invoice ' + r.status));
     const l = LEAD_CACHE[_soLead.id];
     if (l) l.onboarding_sent_at = out.sent_at || now();
+    onboardingSending(null);
     closeSendOnboarding();
     toast(`Onboarding + invoice ${inv.invoice_number || ''} sent to ${out.to} ✓`);
     loadCRM();
     if (typeof loadInvoices === 'function') loadInvoices();
   } catch (e) {
+    onboardingSending(null);
     toast('Not sent: ' + (e instanceof Error ? e.message : String(e)), true);
     btn.disabled = false; btn.textContent = 'Send';
   }
