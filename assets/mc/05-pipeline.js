@@ -492,6 +492,17 @@ function renderLeadEmailButtons(l) {
   if (fiveSent) parts.push('5K offer sent ' + when(l.info_5k_sent_at));
   if (fupSent) parts.push('Follow-up sent ' + when(l.followup_sent_at));
   if (l.no_answer_email_sent_at) parts.push('No-answer email sent ' + when(l.no_answer_email_sent_at));
+  if (l.onboarding_sent_at) parts.push('Onboarding + invoice sent ' + when(l.onboarding_sent_at));
+
+  // Onboarding + invoice: once the offer has gone, once per lead.
+  const onb = $('el-send-onboarding');
+  if (onb) {
+    onb.style.display = offerSent ? '' : 'none';
+    onb.textContent = l.onboarding_sent_at ? 'Onboarding Sent' : 'Send Onboarding + Invoice';
+    onb.disabled = !!l.onboarding_sent_at || !hasEmail;
+    onb.style.opacity = onb.disabled ? '.5' : '';
+    onb.style.cursor = onb.disabled ? 'default' : '';
+  }
   note.textContent = !hasEmail ? 'No email address on this lead' : parts.join(' · ');
 
   const sent = $('el-sent-emails');
@@ -676,6 +687,154 @@ async function sendSalesEmail() {
   } catch (e) {
     toast('Could not send: ' + (e.message || e), true);
     btn.disabled = false; btn.textContent = 'Send email';
+  }
+}
+
+/* ═══ SEND ONBOARDING + INVOICE ═══
+   For a lead who has said yes to the offer: raises their build invoice and
+   sends it with the onboarding email (Templates: onboarding) in one go, from
+   the lead. A preview first; send-invoice decides who may send it (a rep, for
+   their own lead only) and that it goes once. A failed send keeps the invoice
+   as a draft, and trying again reuses it rather than raising another. */
+let _soLead = null;
+
+function onboardingInvoice() {
+  const l = _soLead;
+  const plan = ONBOARDING_PLANS[$('so-plan').value] || ONBOARDING_PLANS.standard;
+  const sub = Math.max(0, parseFloat($('so-amount').value) || 0);
+  const gst = Math.round(sub * 10) / 100;
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    lead_id: l.id,
+    client_id: null,
+    client_name: l.company ? `${l.name || ''} - ${l.company}`.trim() : (l.name || 'Lead'),
+    client_email: $('so-to').value.trim(),
+    offer_type: 'managed',
+    vertical: l.niche || '',
+    line_items: [{ description: $('so-desc').value.trim() || plan.desc, qty: 1, unit_price: sub, line_total: sub }],
+    subtotal: sub, gst_type: 'exclusive', gst_amount: gst, total: sub + gst,
+    payment_details: null,
+    status: 'draft',
+    invoice_date: today,
+    due_date: $('so-due').value || today,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function renderOnboardingTotal() {
+  const sub = Math.max(0, parseFloat($('so-amount').value) || 0);
+  const m = n => '$' + n.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  setText('so-total', `Invoice total ${m(sub * 1.1)} (${m(sub)} + ${m(sub * 0.1)} GST)`);
+}
+
+function changeOnboardingPlan() {
+  const plan = ONBOARDING_PLANS[$('so-plan').value] || ONBOARDING_PLANS.standard;
+  setVal('so-amount', plan.fee);
+  setVal('so-desc', plan.desc);
+  renderOnboardingTotal();
+}
+
+async function openSendOnboarding() {
+  const id = $('el-id').value;
+  const lead = LEAD_CACHE[id];
+  if (!lead) { toast('Open the lead again', true); return; }
+  if (!(lead.email || '').trim()) { toast('This lead has no email address', true); return; }
+  if (!lead.info_sent_at && !lead.info_5k_sent_at) { toast('Send the offer first', true); return; }
+  if (lead.onboarding_sent_at) { toast('Onboarding has already been sent to this lead', true); return; }
+  const tpls = await ensureEmailTemplates(); if (!tpls) return;
+  const tpl = pickTemplate(tpls, 'onboarding', lead.niche);
+  if (!tpl) { toast('No onboarding template saved yet (Templates)', true); return; }
+
+  // Signed as the lead's rep, the way the offer was.
+  const { data: { session } } = await db.auth.getSession();
+  const identity = await sendAsIdentity(IS_REP ? session?.user?.id : (lead.owner_id || session?.user?.id), session);
+  _soLead = lead;
+  setVal('so-lead-id', id);
+  setText('so-sub', (lead.name || '') + (lead.company ? ' · ' + lead.company : ''));
+  setVal('so-plan', lead.info_5k_sent_at ? 'growth' : 'standard');
+  changeOnboardingPlan();
+  setVal('so-due', new Date().toISOString().slice(0, 10));
+  setVal('so-to', lead.email);
+  $('so-to').readOnly = IS_REP;   // a rep sends to the lead's own address
+  const vals = { first_name: firstName(lead.name), company_name: (lead.company || '').trim(), rep_name: identity.name, rep_email: identity.email };
+  setVal('so-subject', mergeTemplate(tpl.subject, vals));
+  setVal('so-body', mergeTemplate(tpl.body, vals));
+  const btn = $('so-send'); btn.disabled = false; btn.textContent = 'Send';
+  closeModal('m-edit-lead');
+  $('m-send-onboarding').classList.add('stacked');
+  openModal('m-send-onboarding');
+}
+
+function closeSendOnboarding() {
+  const id = $('so-lead-id').value;
+  closeModal('m-send-onboarding');
+  const l = LEAD_CACHE[id];
+  if (l) openEditLead(l);
+}
+
+// The PDF as it will be attached, from what's in the form, without saving.
+async function previewOnboardingInvoice() {
+  if (!_soLead) return;
+  await downloadInvoicePDF({ ...onboardingInvoice(), invoice_number: 'PREVIEW' });
+}
+
+// While sending: a popup the closer can't click away, and the browser asks
+// before the tab is closed or reloaded, because the PDF is built here.
+const _soBlockUnload = (e) => { e.preventDefault(); e.returnValue = ''; };
+function onboardingSending(step) {
+  const el = $('so-sending');
+  if (step) {
+    setText('so-sending-step', step);
+    if (el.style.display !== 'flex') { el.style.display = 'flex'; window.addEventListener('beforeunload', _soBlockUnload); }
+  } else {
+    el.style.display = 'none';
+    window.removeEventListener('beforeunload', _soBlockUnload);
+  }
+}
+
+async function sendOnboarding() {
+  if (!_soLead) return;
+  const to = $('so-to').value.trim();
+  const subject = $('so-subject').value.trim(), message = $('so-body').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(to)) { toast('Enter the email address to send it to', true); return; }
+  if (!subject || !message) { toast('Subject and message are required', true); return; }
+  if (!(parseFloat($('so-amount').value) > 0)) { toast('Enter the build fee', true); return; }
+  const btn = $('so-send');
+  btn.disabled = true; btn.textContent = 'Sending...';
+  onboardingSending('Creating the invoice');
+  try {
+    // Reuse this lead's unsent build invoice if an earlier try got that far.
+    const payload = onboardingInvoice();
+    const { data: drafts } = await db.from('invoices').select('id').eq('lead_id', payload.lead_id)
+      .eq('status', 'draft').is('sent_at', null).order('created_at', { ascending: false }).limit(1);
+    const res = drafts?.[0]
+      ? await db.from('invoices').update(payload).eq('id', drafts[0].id).select().single()
+      : await db.from('invoices').insert(payload).select().single();
+    if (res.error) throw new Error(res.error.message);
+    const inv = res.data;
+    onboardingSending('Building the invoice PDF');
+    const pdf = await downloadInvoicePDF(inv, false, true);
+    onboardingSending('Sending the email');
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) throw new Error('Not logged in');
+    const r = await fetch(_ep + '/functions/v1/send-invoice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ invoice_id: inv.id, to, subject, message, pdf_base64: pdf, onboarding: true }),
+    });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok || !out.ok) throw new Error(out.error || ('send-invoice ' + r.status));
+    const l = LEAD_CACHE[_soLead.id];
+    if (l) l.onboarding_sent_at = out.sent_at || now();
+    onboardingSending(null);
+    closeSendOnboarding();
+    toast(`Onboarding + invoice ${inv.invoice_number || ''} sent to ${out.to} ✓`);
+    loadCRM();
+    if (typeof loadInvoices === 'function') loadInvoices();
+  } catch (e) {
+    onboardingSending(null);
+    toast('Not sent: ' + (e instanceof Error ? e.message : String(e)), true);
+    btn.disabled = false; btn.textContent = 'Send';
   }
 }
 

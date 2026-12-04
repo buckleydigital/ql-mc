@@ -531,6 +531,37 @@ const INVOICE_INCLUDED = {
     'Lead quality monitoring and CRM pipeline review',
   ],
 };
+// Build invoices from "Send Onboarding + Invoice" (05-pipeline.js), matched on
+// the start of the line's description: what the build fee pays for.
+const ONBOARDING_PLANS = {
+  standard: {
+    label: 'Standard', fee: 2500,
+    desc: 'QuoteLeads Standard - lead system build + first 30 days management',
+    included: [
+      'Custom survey funnel on its own domain, branded to your business',
+      '1 Meta ad campaign built on your own ad account',
+      'QuoteLeadsHQ CRM and AI SMS follow-up set up',
+      'Server-side tracking and conversion mapping',
+      'First 30 days of campaign management',
+    ],
+  },
+  growth: {
+    label: 'Growth', fee: 5000,
+    desc: 'QuoteLeads Growth - lead system build + first 30 days management',
+    included: [
+      'Custom survey funnels on their own domains, branded to your business',
+      '2 to 4 Meta campaigns, or Meta and Google Ads together',
+      'QuoteLeadsHQ CRM and AI SMS follow-up set up',
+      'Server-side tracking and conversion mapping',
+      'First 30 days of campaign management',
+    ],
+  },
+};
+function invoiceIncluded(inv) {
+  const first = String((inv.line_items || [])[0]?.description || '');
+  const plan = Object.values(ONBOARDING_PLANS).find(p => first.startsWith(p.desc.split(' - ')[0] + ' - '));
+  return plan ? plan.included : (INVOICE_INCLUDED[inv.offer_type] || []);
+}
 // Not in business_settings, so kept here with the rest of the invoice layout.
 const INVOICE_FROM_LINES = ['contact@quoteleads.com.au', 'quoteleads.com.au'];
 
@@ -638,7 +669,7 @@ async function downloadInvoicePDF(inv, isReceipt, asBase64) {
   y += 30 + 10;
 
   // What's included (management invoices) and any longer notes.
-  const included = INVOICE_INCLUDED[inv.offer_type] || [];
+  const included = invoiceIncluded(inv);
   const notes = clean(inv.notes || '').trim();
   const footerNote = notes && notes.length <= 90 && !notes.includes('\n') ? notes : 'Thank you for your business.';
   const ensure = need => { if (y + need > 278) { doc.addPage(); y = 20; } };
