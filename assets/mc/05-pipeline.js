@@ -551,12 +551,16 @@ function fillSendDraft(identity) {
     company_name: (lead.company || '').trim(),
     rep_name:     identity.name,
     rep_email:    identity.email,
-    guarantee:    (_guaranteeText || '').trim(),
+    // The guarantee stays a placeholder in the message: send-sales-email puts
+    // the saved guarantee in when it sends, so nobody can reword it here. It's
+    // shown, read-only, under the message. None set: it's left out, gap and all.
+    guarantee:    (_guaranteeText || '').trim() ? '{guarantee}' : '',
   };
   setVal('se-replyto', vals.rep_email || '');
   setVal('se-fromname', fromNameFor(identity.name));
   setVal('se-subject', mergeTemplate(tpl.subject, vals));
   setVal('se-body', mergeTemplate(tpl.body, vals));
+  renderSendGuarantee();
   _seDraft.edited = false;
 }
 
@@ -606,6 +610,7 @@ async function openSendEmail(kind) {
 
   setVal('se-lead-id', id);
   setVal('se-kind', kind);
+  renderSendGuarantee();
   setVal('se-to', lead.email);
   setText('se-title', SEND_TITLES[kind] || 'Send Email');
   setText('se-sub', (lead.name || '') + (lead.company ? ' · ' + lead.company : ''));
@@ -651,11 +656,31 @@ function closeSendEmail() {
   if (l) openEditLead(l);
 }
 
+// The guarantee as it will go in, under the message, when the message has the
+// {guarantee} placeholder (or should: a rep's offer email can't go without it).
+function renderSendGuarantee() {
+  const box = $('se-guarantee');
+  if (!box) return;
+  const g = (_guaranteeText || '').trim();
+  const kind = $('se-kind').value;
+  const has = $('se-body').value.includes('{guarantee}');
+  const missing = !has && IS_REP && g && (kind === 'info' || kind === 'info_5k');
+  box.style.display = g && (has || missing) ? '' : 'none';
+  setText('se-guarantee-text', g);
+  setText('se-guarantee-note', missing
+    ? 'The {guarantee} placeholder has been removed from the message. Put {guarantee} back where the guarantee should go: offer emails can\'t be sent without it.'
+    : 'Goes in where {guarantee} is in the message. Set by an admin under Templates, so it can\'t be changed here.');
+  $('se-guarantee-note').style.color = missing ? 'var(--red)' : '';
+}
+
 async function sendSalesEmail() {
   const btn = $('se-send');
   const id = $('se-lead-id').value, kind = $('se-kind').value;
   const subject = $('se-subject').value.trim(), body = $('se-body').value.trim();
   if (!subject || !body) { toast('Subject and message are required', true); return; }
+  if (IS_REP && (kind === 'info' || kind === 'info_5k') && (_guaranteeText || '').trim() && !body.includes('{guarantee}')) {
+    toast('Keep {guarantee} in the message: the guarantee is added when it sends', true); return;
+  }
   const fromName = $('se-fromname').value.replace(/[<>"]/g, '').trim();
   const replyTo = $('se-replyto').value.trim();
   if (replyTo && !/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(replyTo)) { toast('The reply-to address does not look right', true); return; }

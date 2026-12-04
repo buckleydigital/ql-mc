@@ -2139,7 +2139,12 @@
     <div class="frow"><label class="flabel">From name <span style="font-size:12px;color:var(--ink3);font-weight:400">the name they see it from</span></label><input class="fi" id="se-fromname" maxlength="80"></div>
     <div class="frow"><label class="flabel">Reply-To <span style="font-size:12px;color:var(--ink3);font-weight:400">replies come back here</span></label><input class="fi" id="se-replyto" type="email" placeholder="your login email"></div>
     <div class="frow"><label class="flabel">Subject</label><input class="fi" id="se-subject" oninput="_seDraft&&(_seDraft.edited=true)"></div>
-    <div class="frow"><label class="flabel">Message <span style="font-size:12px;color:var(--ink3);font-weight:400">edit for this lead if you want - the template is unchanged</span></label><textarea class="fta" id="se-body" style="min-height:280px;font-family:var(--font);line-height:1.6" oninput="_seDraft&&(_seDraft.edited=true)"></textarea></div>
+    <div class="frow"><label class="flabel">Message <span style="font-size:12px;color:var(--ink3);font-weight:400">edit for this lead if you want - the template is unchanged</span></label><textarea class="fta" id="se-body" style="min-height:280px;font-family:var(--font);line-height:1.6" oninput="_seDraft&&(_seDraft.edited=true);renderSendGuarantee()"></textarea></div>
+    <div id="se-guarantee" style="display:none;margin:-4px 0 12px;padding:10px 12px;border:1px solid var(--bd2);border-radius:8px;background:rgba(255,255,255,.03)">
+      <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px">🔒 Guarantee</div>
+      <div id="se-guarantee-text" style="white-space:pre-wrap;font-size:13px;line-height:1.6"></div>
+      <div id="se-guarantee-note" style="font-size:12px;color:var(--ink3);margin-top:6px"></div>
+    </div>
     <div class="macts">
       <button class="btn" onclick="closeSendEmail()">Cancel</button>
       <button class="btn btn-p" id="se-send" onclick="sendSalesEmail()">Send email</button>
@@ -3253,7 +3258,7 @@
 <script src="assets/mc/02-ppl-leads-tasks.js?v=20261117b"></script>
 <script src="assets/mc/03-pipeline-board.js?v=20261117b"></script>
 <script src="assets/mc/04-scoreboard.js?v=20261126b"></script>
-<script src="assets/mc/05-pipeline.js?v=20261204c"></script>
+<script src="assets/mc/05-pipeline.js?v=20261204d"></script>
 <script src="assets/mc/06-hiring.js?v=20261117b"></script>
 <script src="assets/mc/07-ppl-clients.js?v=20261117b"></script>
 <script src="assets/mc/08-broadcast.js?v=20261117b"></script>
