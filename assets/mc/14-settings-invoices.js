@@ -538,7 +538,7 @@ const ONBOARDING_PLANS = {
     label: 'Standard', fee: 2500,
     desc: 'QuoteLeads Standard - lead system build + first 30 days management',
     included: [
-      'Custom survey funnel on its own domain, branded to your business',
+      'Custom survey funnel, branded to your business',
       '1 Meta ad campaign built on your own ad account',
       'QuoteLeadsHQ CRM and AI SMS follow-up set up',
       'Server-side tracking and conversion mapping',
@@ -549,7 +549,7 @@ const ONBOARDING_PLANS = {
     label: 'Growth', fee: 5000,
     desc: 'QuoteLeads Growth - lead system build + first 30 days management',
     included: [
-      'Custom survey funnels on their own domains, branded to your business',
+      'Custom survey funnels, branded to your business',
       '2 to 4 Meta campaigns, or Meta and Google Ads together',
       'QuoteLeadsHQ CRM and AI SMS follow-up set up',
       'Server-side tracking and conversion mapping',
