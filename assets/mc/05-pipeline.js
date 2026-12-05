@@ -177,7 +177,8 @@ function setSentFilter(kind, btn) {
 function renderSentEmails() {
   const week = Date.now() - 7 * 86400000;
   setText('sm-total', _sentMail.length || '-');
-  setText('sm-info', _sentMail.filter(r => r.kind === 'info' || r.kind === 'info_5k').length || '-');
+  setText('sm-info', _sentMail.filter(r => isOfferKind(r.kind)).length || '-');
+  renderSentOfferFilters();
   setText('sm-followup', _sentMail.filter(r => r.kind === 'followup').length || '-');
   setText('sm-week', _sentMail.filter(r => new Date(r.sent_at).getTime() >= week).length || '-');
 
@@ -204,8 +205,15 @@ function renderSentEmails() {
   renderPager('sm-pager', _sentPage, rows.length, p => { _sentPage = p; renderSentEmails(); });
 }
 function emailKindBadge(kind) {
-  const label = ({info:'Offer', info_5k:'Growth offer', followup:'Follow-up', no_answer:'No answer', campaign:'Campaign'})[kind] || kind;
-  return `<span class="badge ${kind === 'info' ? 'bg-blu' : kind === 'no_answer' ? 'bg-amb' : 'bg-vio'}">${esc(label)}</span>`;
+  const label = isOfferKind(kind) ? offerLabel(kind) + ' offer'
+    : ({followup:'Follow-up', no_answer:'No answer', campaign:'Campaign', onboarding:'Onboarding'})[kind] || kind;
+  return `<span class="badge ${isOfferKind(kind) ? 'bg-blu' : kind === 'no_answer' ? 'bg-amb' : 'bg-vio'}">${esc(label)}</span>`;
+}
+// One filter button per offer, built from Offers & pricing.
+function renderSentOfferFilters() {
+  const host = $('sm-offer-filters'); if (!host) return;
+  if (!_offers) { ensureOffers().then(() => { if (_offers) renderSentOfferFilters(); }); return; }
+  host.innerHTML = _offers.map(o => `<button class="btn btn-xs sm-filter${_sentFilter === o.template_kind ? ' active' : ''}" data-kind="${esc(o.template_kind)}" onclick="setSentFilter('${esc(o.template_kind)}',this)">${esc(o.name)}</button>`).join('');
 }
 function viewSentEmail(id) {
   const r = _sentMail.find(x => x.id === id) || _leadMail.find(x => x.id === id); if (!r) return;
@@ -280,7 +288,7 @@ function firstName(name) {
 // leaves no empty gap in the email.
 function mergeTemplate(text, vals) {
   return String(text || '')
-    .replace(/\{(first_name|company_name|rep_name|rep_email|guarantee)\}/g, (_, k) => vals[k] || '')
+    .replace(/\{(first_name|company_name|rep_name|rep_email|guarantee|offer_name|build_fee|monthly_fee)\}/g, (_, k) => vals[k] || '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]{2,}/g, ' ')
@@ -291,7 +299,134 @@ function mergeTemplate(text, vals) {
 // Templates by niche. sales_email_templates is the default every niche gets;
 // sales_email_template_niches holds a niche's own version of any of them.
 // Niches are matched in lower case, so "Solar" on a lead finds "solar".
-const TPL_KINDS = ['info', 'info_5k', 'followup', 'onboarding', 'handoff'];
+const TPL_KINDS_FIXED = ['followup', 'onboarding', 'handoff'];
+const tplKinds = () => [...(_offers || []).map(o => o.template_kind), ...TPL_KINDS_FIXED];
+
+/* ═══ OFFERS & PRICING ═══
+   sales_offers: each offer's name, build fee and monthly fee. A Send button on
+   every lead, its own email template (Standard is info, Custom info_5k, added
+   ones offer_<key>) and a plan on Send Onboarding + Invoice. Emails fill
+   {offer_name}, {build_fee} and {monthly_fee} from here. */
+let _offers = null;          // every offer, shown or not, in order
+async function ensureOffers(force) {
+  if (_offers && !force) return _offers;
+  const { data, error } = await db.from('sales_offers')
+    .select('key,name,build_fee,monthly_fee,description,invoice_desc,template_kind,sort,active').order('sort').order('created_at');
+  if (error) { toast('Could not load offers: ' + error.message, true); return null; }
+  _offers = data || [];
+  return _offers;
+}
+const isOfferKind = k => k === 'info' || k === 'info_5k' || /^offer_[a-z0-9_]+$/.test(String(k || ''));
+const offerByKind = k => (_offers || []).find(o => o.template_kind === k) || null;
+const offerByKey = k => (_offers || []).find(o => o.key === k) || null;
+const offerLabel = k => offerByKind(k)?.name || (k === 'info_5k' ? 'Custom' : k === 'info' ? 'Standard' : String(k || '').replace(/^offer_/, ''));
+const offerMoney = n => n == null || n === '' ? '' : '$' + Number(n).toLocaleString('en-AU', { maximumFractionDigits: 2 });
+// The offer a lead was sent, if any (older leads only have the two stamps).
+const leadOfferKey = l => l.offer_key || (l.info_5k_sent_at ? 'custom' : l.info_sent_at ? 'standard' : null);
+const offerVals = o => o ? { offer_name: o.name, build_fee: offerMoney(o.build_fee), monthly_fee: offerMoney(o.monthly_fee) } : {};
+
+async function renderOffersEditor() {
+  const host = $('offers-editor'); if (!host) return;
+  const offers = await ensureOffers(true); if (!offers) return;
+  const inp = (o, f, type, ph, w) => `<input class="fi" data-of="${f}" type="${type}" ${type === 'number' ? 'min="0" step="1"' : 'maxlength="' + (f === 'name' ? 40 : 120) + '"'} value="${esc(o ? (o[f] ?? '') : '')}" placeholder="${esc(ph)}" style="width:${w}">`;
+  host.innerHTML = `<div class="twrap"><table>
+    <thead><tr><th>Name (button: Send &lt;name&gt;)</th><th>Build fee (ex GST)</th><th>Monthly (ex GST)</th><th>Note for reps</th><th>On leads</th><th></th></tr></thead>
+    <tbody>${offers.map(o => `<tr data-offer="${esc(o.key)}">
+      <td>${inp(o, 'name', 'text', 'Standard', '150px')}</td>
+      <td>${inp(o, 'build_fee', 'number', '2500', '110px')}</td>
+      <td>${inp(o, 'monthly_fee', 'number', '600', '110px')}</td>
+      <td>${inp(o, 'description', 'text', 'One service, one area', '200px')}</td>
+      <td style="text-align:center"><input type="checkbox" data-of="active"${o.active ? ' checked' : ''}></td>
+      <td style="white-space:nowrap"><button class="btn btn-p btn-xs" onclick="saveOffer('${esc(o.key)}')">Save</button>
+        <button class="btn btn-danger btn-xs" onclick="removeOffer('${esc(o.key)}')">Remove</button></td>
+    </tr>`).join('')}
+    <tr data-offer="">
+      <td>${inp(null, 'name', 'text', 'New offer name', '150px')}</td>
+      <td>${inp(null, 'build_fee', 'number', 'Build fee', '110px')}</td>
+      <td>${inp(null, 'monthly_fee', 'number', 'Monthly', '110px')}</td>
+      <td>${inp(null, 'description', 'text', 'When to use it', '200px')}</td>
+      <td></td>
+      <td><button class="btn btn-sm" onclick="addOffer()">Add offer</button></td>
+    </tr></tbody></table></div>`;
+}
+function offerRowVals(key) {
+  const row = document.querySelector(`#offers-editor tr[data-offer="${CSS.escape(key)}"]`);
+  const v = f => row.querySelector(`[data-of="${f}"]`);
+  const num = f => v(f).value === '' ? null : Math.max(0, Number(v(f).value) || 0);
+  return { name: v('name').value.trim(), build_fee: num('build_fee') ?? 0, monthly_fee: num('monthly_fee'),
+    description: v('description').value.trim() || null, ...(v('active') ? { active: v('active').checked } : {}) };
+}
+async function saveOffer(key) {
+  const vals = offerRowVals(key);
+  if (!vals.name) { toast('Give the offer a name', true); return; }
+  const o = offerByKey(key);
+  // The invoice line follows the name, unless it was changed by hand.
+  const autoDesc = n => `QuoteLeads ${n} - lead system build + first 30 days management`;
+  if (o && (!o.invoice_desc || o.invoice_desc === autoDesc(o.name))) vals.invoice_desc = autoDesc(vals.name);
+  const { error } = await db.from('sales_offers').update({ ...vals, updated_at: now() }).eq('key', key);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Offer saved ✓');
+  _emailTpls = null;
+  await loadEmailTemplates(false);
+}
+async function addOffer() {
+  const vals = offerRowVals('');
+  if (!vals.name) { toast('Give the new offer a name', true); return; }
+  const offers = await ensureOffers(); if (!offers) return;
+  let key = vals.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'offer';
+  for (let n = 2; offers.some(o => o.key === key); n++) key = key.replace(/_\d+$/, '') + '_' + n;
+  const kind = 'offer_' + key;
+  const { error } = await db.from('sales_offers').insert({ ...vals, key, template_kind: kind, active: true,
+    sort: Math.max(0, ...offers.map(o => o.sort || 0)) + 1,
+    invoice_desc: `QuoteLeads ${vals.name} - lead system build + first 30 days management` });
+  if (error) { toast('Error: ' + error.message, true); return; }
+  // Its email starts as a copy of the Standard offer email, prices as placeholders.
+  const tpls = await ensureEmailTemplates();
+  const from = tpls?.base?.info;
+  const { data: { session } } = await db.auth.getSession();
+  const { error: tErr } = await db.from('sales_email_templates').insert({ kind,
+    subject: from?.subject || '{company_name}, your {offer_name} lead system',
+    body: from?.body || 'Hi {first_name},\n\n{offer_name}: {build_fee} + GST build, then {monthly_fee}/month + GST.\n\n{guarantee}\n\nCheers,\n{rep_name}\nQuoteLeads',
+    updated_at: now(), updated_by: session?.user?.id || null });
+  if (tErr) toast('Offer added, but its email could not be created: ' + tErr.message, true);
+  else toast(`${vals.name} added ✓ Edit its email below.`);
+  _emailTpls = null;
+  await loadEmailTemplates(false);
+}
+async function removeOffer(key) {
+  const o = offerByKey(key); if (!o) return;
+  const builtIn = o.template_kind === 'info' || o.template_kind === 'info_5k';
+  if (!confirm(builtIn
+    ? `Remove ${o.name}? It's one of the original offers, so it's hidden from leads (untick "On leads" to do the same) and its email is kept. Leads it was sent to keep it.`
+    : `Remove ${o.name} and its email? Leads it was already sent to keep it.`)) return;
+  const { error } = builtIn
+    ? await db.from('sales_offers').update({ active: false, updated_at: now() }).eq('key', key)
+    : await db.from('sales_offers').delete().eq('key', key);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  if (!builtIn) {
+    await db.from('sales_email_template_niches').delete().eq('kind', o.template_kind);
+    await db.from('sales_email_templates').delete().eq('kind', o.template_kind);
+  }
+  toast(`${o.name} removed ✓`);
+  _emailTpls = null;
+  await loadEmailTemplates(false);
+}
+// One editor per offer, above the follow-up.
+function renderOfferTemplateSections() {
+  const host = $('tpl-offer-sections'); if (!host) return;
+  host.innerHTML = (_offers || []).map(o => {
+    const k = o.template_kind;
+    const price = [o.build_fee != null ? offerMoney(o.build_fee) + ' + GST build' : '', o.monthly_fee != null ? offerMoney(o.monthly_fee) + '/month' : ''].filter(Boolean).join(', then ');
+    return `<div class="sl">${esc(o.name)} Offer Email (Send ${esc(o.name)}${o.description ? ': ' + esc(o.description) : ''})${o.active ? '' : ' · hidden from leads'} <div class="sl-line"></div></div>
+      <div style="font-size:12px;color:var(--ink3);margin:-4px 0 8px">{build_fee} and {monthly_fee} fill in as ${esc(price || 'set under Offers & pricing')}.</div>
+      <div class="frow"><label class="flabel">Subject</label><input class="fi" id="tpl-${esc(k)}-subject"></div>
+      <div class="frow"><label class="flabel">Body</label><textarea class="fta" id="tpl-${esc(k)}-body" style="min-height:300px;line-height:1.6"></textarea></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:22px">
+        <button class="btn btn-p btn-sm" onclick="saveEmailTemplate('${esc(k)}')">Save ${esc(o.name)} email</button>
+        <span id="tpl-${esc(k)}-note" style="font-size:12px;color:var(--ink3)"></span>
+      </div>`;
+  }).join('');
+}
 // One key per trade, whatever a lead's niche was typed as, so "Renovation",
 // "Solar & batteries" or "Air conditioning" all find their trade's emails.
 const NICHE_ALIASES = [
@@ -342,6 +477,7 @@ let _tplExtraNiches = [];    // added here but not saved yet
 async function loadEmailTemplates(fromSelect) {
   if (fromSelect === true) _tplNiche = $('tpl-niche').value;
   else { _emailTpls = null; loadNoAnswerEmail(); loadGuaranteeText(); }
+  if (fromSelect !== true) { await renderOffersEditor(); renderOfferTemplateSections(); }
   const tpls = await ensureEmailTemplates(); if (!tpls) return;
   const list = knownNiches(tpls);
   if (_tplNiche && !list.includes(_tplNiche)) list.push(_tplNiche);
@@ -349,7 +485,8 @@ async function loadEmailTemplates(fromSelect) {
     + list.map(n => `<option value="${esc(n)}">${esc(nicheName(n))}${tpls.niches[n] ? '' : ' (uses the default)'}</option>`).join('');
   $('tpl-niche').value = _tplNiche;
   const own = _tplNiche ? (tpls.niches[_tplNiche] || {}) : tpls.base;
-  TPL_KINDS.forEach(k => {
+  tplKinds().forEach(k => {
+    if (!$('tpl-' + k + '-subject')) return;
     const t = own[k] || tpls.base[k];
     setVal('tpl-' + k + '-subject', t?.subject || '');
     setVal('tpl-' + k + '-body', t?.body || '');
@@ -458,26 +595,23 @@ async function saveEmailTemplate(kind) {
 // Button state on the Edit Lead modal. Sent is sent - the greyed-out label is
 // driven by the lead row, so it survives a refresh and another rep's send.
 function renderLeadEmailButtons(l) {
-  const info = $('el-send-info'), fup = $('el-send-followup'), note = $('el-email-note');
-  if (!info) return;
+  const host = $('el-offer-btns'), fup = $('el-send-followup'), note = $('el-email-note');
+  if (!host) return;
+  if (!_offers) { ensureOffers().then(() => { if (_offers && $('el-id').value === l.id) renderLeadEmailButtons(l); }); }
   const hasEmail = !!(l.email || '').trim();
-  const infoSent = !!l.info_sent_at, fupSent = !!l.followup_sent_at, fiveSent = !!l.info_5k_sent_at;
+  const fupSent = !!l.followup_sent_at;
 
-  // One offer per lead: Send Offer (Standard: one service, one area) or Send
-  // Growth Offer (2+ services and/or 2+ areas, $5,000 + GST build). Whichever
-  // goes first, the other is greyed out.
-  const offerSent = infoSent || fiveSent;
-  info.textContent = offerSent ? 'Offer Sent' : 'Send Offer';
-  info.disabled = offerSent || !hasEmail;
-  info.style.opacity = info.disabled ? '.5' : '';
-  info.style.cursor = info.disabled ? 'default' : '';
-  const five = $('el-send-5k');
-  if (five) {
-    five.textContent = fiveSent ? 'Growth Offer Sent' : 'Send Growth Offer';
-    five.disabled = offerSent || !hasEmail;
-    five.style.opacity = five.disabled ? '.5' : '';
-    five.style.cursor = five.disabled ? 'default' : '';
-  }
+  // One offer per lead, whichever it is (Offers & pricing under Templates).
+  // Once one has gone, the rest are greyed out.
+  const sentKey = leadOfferKey(l);
+  const offerSent = !!sentKey;
+  const shown = (_offers || []).filter(o => o.active || o.key === sentKey);
+  host.innerHTML = shown.map(o => {
+    const sent = o.key === sentKey;
+    const off = offerSent || !hasEmail;
+    const tip = [o.description, o.build_fee != null ? offerMoney(o.build_fee) + ' + GST build' : '', o.monthly_fee != null ? offerMoney(o.monthly_fee) + '/month + GST' : ''].filter(Boolean).join(' · ');
+    return `<button class="btn btn-sm" onclick="openSendEmail('${esc(o.template_kind)}')" title="${esc(tip)}"${off ? ' disabled style="opacity:.5;cursor:default"' : ''}>${esc(sent ? o.name + ' Sent' : 'Send ' + o.name)}</button>`;
+  }).join('');
 
   // Always offered, whether or not the info email went through this dashboard -
   // the ones sent by hand still need following up.
@@ -489,8 +623,10 @@ function renderLeadEmailButtons(l) {
 
   const when = d => new Date(d).toLocaleDateString('en-AU');
   const parts = [];
-  if (infoSent) parts.push('Offer sent ' + when(l.info_sent_at));
-  if (fiveSent) parts.push('Growth offer sent ' + when(l.info_5k_sent_at));
+  if (offerSent) {
+    const at = l.info_sent_at || l.info_5k_sent_at || l.offer_sent_at;
+    parts.push((offerByKey(sentKey)?.name || 'Offer') + ' offer sent' + (at ? ' ' + when(at) : ''));
+  }
   if (fupSent) parts.push('Follow-up sent ' + when(l.followup_sent_at));
   if (l.no_answer_email_sent_at) parts.push('No-answer email sent ' + when(l.no_answer_email_sent_at));
   if (l.onboarding_sent_at) parts.push('Onboarding + invoice sent ' + when(l.onboarding_sent_at));
@@ -514,7 +650,7 @@ function renderLeadEmailButtons(l) {
   }
 }
 
-const SEND_TITLES = { info: 'Send Offer', info_5k: 'Send Growth Offer', followup: 'Send Follow-Up' };
+const sendTitle = kind => isOfferKind(kind) ? 'Send ' + offerLabel(kind) : kind === 'followup' ? 'Send Follow-Up' : 'Send Email';
 // The draft being sent: the raw template, so it can be re-filled when an admin
 // changes who it is sent as, and whether it has been edited since.
 let _seDraft = null;
@@ -555,6 +691,8 @@ function fillSendDraft(identity) {
     // the saved guarantee in when it sends, so nobody can reword it here. It's
     // shown, read-only, under the message. None set: it's left out, gap and all.
     guarantee:    (_guaranteeText || '').trim() ? '{guarantee}' : '',
+    // The offer's name and prices, from Offers & pricing.
+    ...offerVals(offerByKind(_seDraft.kind)),
   };
   setVal('se-replyto', vals.rep_email || '');
   setVal('se-fromname', fromNameFor(identity.name));
@@ -569,6 +707,7 @@ async function openSendEmail(kind) {
   const lead = LEAD_CACHE[id];
   if (!lead) { toast('Open the lead again', true); return; }
   if (!(lead.email || '').trim()) { toast('This lead has no email address', true); return; }
+  if (isOfferKind(kind) && !(await ensureOffers(true))) return;
   const tpls = await ensureEmailTemplates(); if (!tpls) return;
   // Which version: the lead's niche if it has one of this email, else the
   // default. Any niche with a version of it can be picked instead.
@@ -576,7 +715,7 @@ async function openSendEmail(kind) {
   const withKind = Object.keys(tpls.niches).filter(n => tpls.niches[n][kind]).sort();
   const tpl = pickTemplate(tpls, kind, lead.niche);
   const pickNiche = withKind.includes(lk) ? lk : '';
-  if (!tpl) { toast('No ' + (SEND_TITLES[kind] || kind).replace(/^Send /, '') + ' template saved yet', true); return; }
+  if (!tpl) { toast('No ' + sendTitle(kind).replace(/^Send /, '') + ' template saved yet', true); return; }
   $('se-niche').innerHTML = (tpls.base[kind] ? '<option value="">Default (all niches)</option>' : '')
     + withKind.map(n => `<option value="${esc(n)}">${esc(nicheName(n))}</option>`).join('');
   $('se-niche').value = pickNiche;
@@ -612,7 +751,7 @@ async function openSendEmail(kind) {
   setVal('se-kind', kind);
   renderSendGuarantee();
   setVal('se-to', lead.email);
-  setText('se-title', SEND_TITLES[kind] || 'Send Email');
+  setText('se-title', sendTitle(kind));
   setText('se-sub', (lead.name || '') + (lead.company ? ' · ' + lead.company : ''));
   const btn = $('se-send'); btn.disabled = false; btn.textContent = 'Send email';
   closeModal('m-edit-lead');
@@ -664,7 +803,7 @@ function renderSendGuarantee() {
   const g = (_guaranteeText || '').trim();
   const kind = $('se-kind').value;
   const has = $('se-body').value.includes('{guarantee}');
-  const missing = !has && IS_REP && g && (kind === 'info' || kind === 'info_5k');
+  const missing = !has && IS_REP && g && isOfferKind(kind);
   box.style.display = g && (has || missing) ? '' : 'none';
   setText('se-guarantee-text', g);
   setText('se-guarantee-note', missing
@@ -678,7 +817,7 @@ async function sendSalesEmail() {
   const id = $('se-lead-id').value, kind = $('se-kind').value;
   const subject = $('se-subject').value.trim(), body = $('se-body').value.trim();
   if (!subject || !body) { toast('Subject and message are required', true); return; }
-  if (IS_REP && (kind === 'info' || kind === 'info_5k') && (_guaranteeText || '').trim() && !body.includes('{guarantee}')) {
+  if (IS_REP && isOfferKind(kind) && (_guaranteeText || '').trim() && !body.includes('{guarantee}')) {
     toast('Keep {guarantee} in the message: the guarantee is added when it sends', true); return;
   }
   const fromName = $('se-fromname').value.replace(/[<>"]/g, '').trim();
@@ -702,13 +841,16 @@ async function sendSalesEmail() {
     const l = LEAD_CACHE[id];
     if (l) {
       const at = out.sent_at || now();
-      if (kind === 'info') l.info_sent_at = at;
-      else if (kind === 'info_5k') l.info_5k_sent_at = at;
-      else l.followup_sent_at = at;
+      if (isOfferKind(kind)) {
+        if (kind === 'info') l.info_sent_at = at;
+        else if (kind === 'info_5k') l.info_5k_sent_at = at;
+        else l.offer_sent_at = l.offer_sent_at || at;
+        l.offer_key = offerByKind(kind)?.key || l.offer_key;
+      } else l.followup_sent_at = at;
       renderLeadEmailButtons(l);
     }
     closeSendEmail();
-    toast(({ info: 'Offer sent ✓', info_5k: 'Growth offer sent ✓' })[kind] || 'Follow-up sent ✓');
+    toast(isOfferKind(kind) ? offerLabel(kind) + ' offer sent ✓' : 'Follow-up sent ✓');
     loadCRM();
   } catch (e) {
     toast('Could not send: ' + (e.message || e), true);
@@ -724,9 +866,14 @@ async function sendSalesEmail() {
    as a draft, and trying again reuses it rather than raising another. */
 let _soLead = null;
 
+// A plan on Send Onboarding + Invoice is an offer: its build fee and invoice line.
+function onboardingPlan(key) {
+  const o = offerByKey(key) || (_offers || [])[0] || null;
+  return { fee: Number(o?.build_fee ?? 2500), desc: o?.invoice_desc || `QuoteLeads ${o?.name || 'Standard'} - lead system build + first 30 days management` };
+}
 function onboardingInvoice() {
   const l = _soLead;
-  const plan = ONBOARDING_PLANS[$('so-plan').value] || ONBOARDING_PLANS.standard;
+  const plan = onboardingPlan($('so-plan').value);
   const sub = Math.max(0, parseFloat($('so-amount').value) || 0);
   const gst = Math.round(sub * 10) / 100;
   const today = new Date().toISOString().slice(0, 10);
@@ -754,7 +901,7 @@ function renderOnboardingTotal() {
 }
 
 function changeOnboardingPlan() {
-  const plan = ONBOARDING_PLANS[$('so-plan').value] || ONBOARDING_PLANS.standard;
+  const plan = onboardingPlan($('so-plan').value);
   setVal('so-amount', plan.fee);
   setVal('so-desc', plan.desc);
   renderOnboardingTotal();
@@ -765,7 +912,8 @@ async function openSendOnboarding() {
   const lead = LEAD_CACHE[id];
   if (!lead) { toast('Open the lead again', true); return; }
   if (!(lead.email || '').trim()) { toast('This lead has no email address', true); return; }
-  if (!lead.info_sent_at && !lead.info_5k_sent_at) { toast('Send the offer first', true); return; }
+  if (!leadOfferKey(lead)) { toast('Send the offer first', true); return; }
+  if (!(await ensureOffers(true))) return;
   if (lead.onboarding_sent_at) { toast('Onboarding has already been sent to this lead', true); return; }
   const tpls = await ensureEmailTemplates(); if (!tpls) return;
   const tpl = pickTemplate(tpls, 'onboarding', lead.niche);
@@ -777,7 +925,12 @@ async function openSendOnboarding() {
   _soLead = lead;
   setVal('so-lead-id', id);
   setText('so-sub', (lead.name || '') + (lead.company ? ' · ' + lead.company : ''));
-  setVal('so-plan', lead.info_5k_sent_at ? 'growth' : 'standard');
+  const sentKey = leadOfferKey(lead);
+  $('so-plan').innerHTML = _offers.filter(o => o.active || o.key === sentKey).map(o => {
+    const m = [o.build_fee != null ? offerMoney(o.build_fee) + ' + GST build' : '', o.monthly_fee != null ? offerMoney(o.monthly_fee) + '/month + GST' : ''].filter(Boolean).join(', then ');
+    return `<option value="${esc(o.key)}">${esc(o.name)}${m ? ': ' + esc(m) : ''}</option>`;
+  }).join('');
+  setVal('so-plan', offerByKey(sentKey) ? sentKey : (_offers[0]?.key || ''));
   changeOnboardingPlan();
   setVal('so-due', new Date().toISOString().slice(0, 10));
   setVal('so-to', lead.email);

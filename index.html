@@ -454,8 +454,7 @@
         <div style="display:flex;gap:4px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
           <span style="font-size:12px;color:var(--ink3);margin-right:4px">Show:</span>
           <button class="btn btn-xs sm-filter active" data-kind="" onclick="setSentFilter('',this)">All</button>
-          <button class="btn btn-xs sm-filter" data-kind="info" onclick="setSentFilter('info',this)">Offer</button>
-          <button class="btn btn-xs sm-filter" data-kind="info_5k" onclick="setSentFilter('info_5k',this)">Growth Offer</button>
+          <span id="sm-offer-filters" style="display:contents"></span>
           <button class="btn btn-xs sm-filter" data-kind="followup" onclick="setSentFilter('followup',this)">Follow-up</button>
         </div>
         <div class="twrap">
@@ -478,8 +477,11 @@
           <span style="font-family:var(--code);color:var(--acc)">{first_name}</span> (first word of the lead's name, so Jeff Jones becomes Jeff),
           <span style="font-family:var(--code);color:var(--acc)">{company_name}</span>,
           <span style="font-family:var(--code);color:var(--acc)">{rep_name}</span>,
-          <span style="font-family:var(--code);color:var(--acc)">{rep_email}</span> and
-          <span style="font-family:var(--code);color:var(--acc)">{guarantee}</span> (the guarantee below).
+          <span style="font-family:var(--code);color:var(--acc)">{rep_email}</span>,
+          <span style="font-family:var(--code);color:var(--acc)">{guarantee}</span> (the guarantee below), and in offer emails
+          <span style="font-family:var(--code);color:var(--acc)">{offer_name}</span>,
+          <span style="font-family:var(--code);color:var(--acc)">{build_fee}</span> and
+          <span style="font-family:var(--code);color:var(--acc)">{monthly_fee}</span> (from Offers &amp; pricing below).
           Anything with no value is left out rather than printed as an empty gap.
         </div>
 
@@ -492,6 +494,10 @@
         </div>
         <div id="tpl-niche-note" style="font-size:12px;color:var(--ink3);margin-bottom:18px;line-height:1.6"></div>
 
+        <div class="sl">Offers &amp; pricing <div class="sl-line"></div></div>
+        <div style="font-size:12px;color:var(--ink3);line-height:1.6;margin-bottom:10px">Each offer is a <b>Send &lt;name&gt;</b> button on a lead, its own email below and a plan on Send Onboarding + Invoice. One offer goes to a lead, whichever it is. Change a price here and every offer email and invoice uses it. Untick <b>On leads</b> to hide an offer without losing it.</div>
+        <div id="offers-editor" style="margin-bottom:22px"></div>
+
         <div class="sl">Guarantee <div class="sl-line"></div></div>
         <div style="font-size:12px;color:var(--ink3);line-height:1.6;margin-bottom:10px">One guarantee for every niche. It's filled in wherever an email has <span style="font-family:var(--code);color:var(--acc)">{guarantee}</span> (the offer email has it after "No lock-in"). Leave it empty when there's no guarantee on offer and it's left out of the emails, gap and all.</div>
         <div class="frow"><textarea class="fta" id="tpl-guarantee-text" style="min-height:200px;line-height:1.6" placeholder="Empty: no guarantee goes in the emails"></textarea></div>
@@ -500,23 +506,7 @@
           <span id="tpl-guarantee-note" style="font-size:12px;color:var(--ink3)"></span>
         </div>
 
-        <div class="sl">Offer Email (Send Offer: one service, one area) <div class="sl-line"></div></div>
-        <div class="frow"><label class="flabel">Subject</label><input class="fi" id="tpl-info-subject"></div>
-        <div class="frow"><label class="flabel">Body</label><textarea class="fta" id="tpl-info-body" style="min-height:300px;line-height:1.6"></textarea></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:22px">
-          <button class="btn btn-p btn-sm" onclick="saveEmailTemplate('info')">Save offer email</button>
-          <span id="tpl-info-note" style="font-size:12px;color:var(--ink3)"></span>
-        </div>
-
-        <div><!-- Send Growth Offer on a lead: 2+ services and/or 2+ areas. -->
-        <div class="sl">Growth Offer Email (Send Growth Offer: 2+ services or areas) <div class="sl-line"></div></div>
-        <div class="frow"><label class="flabel">Subject</label><input class="fi" id="tpl-info_5k-subject"></div>
-        <div class="frow"><label class="flabel">Body</label><textarea class="fta" id="tpl-info_5k-body" style="min-height:300px;line-height:1.6"></textarea></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:22px">
-          <button class="btn btn-p btn-sm" onclick="saveEmailTemplate('info_5k')">Save Growth offer</button>
-          <span id="tpl-info_5k-note" style="font-size:12px;color:var(--ink3)"></span>
-        </div>
-        </div>
+        <div id="tpl-offer-sections"></div>
 
         <div class="sl">Follow-Up Email <div class="sl-line"></div></div>
         <div class="frow"><label class="flabel">Subject</label><input class="fi" id="tpl-followup-subject"></div>
@@ -2222,8 +2212,7 @@
     </div>
     <div class="sl" style="margin-top:4px">Emails <div class="sl-line"></div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px">
-      <button class="btn btn-sm" id="el-send-info" onclick="openSendEmail('info')">Send Offer</button>
-      <button class="btn btn-sm" id="el-send-5k" onclick="openSendEmail('info_5k')" title="2+ services or 2+ areas: $5,000 + GST build">Send Growth Offer</button>
+      <span id="el-offer-btns" style="display:contents"></span>
       <button class="btn btn-sm" id="el-send-followup" onclick="openSendEmail('followup')" style="display:none">Follow Up</button>
       <button class="btn btn-sm" id="el-send-onboarding" onclick="openSendOnboarding()" style="display:none;border-color:rgba(46,204,138,.35);color:var(--grn)">Send Onboarding + Invoice</button>
       <button class="btn btn-sm" id="el-sent-emails" onclick="openLeadEmails()">Sent emails</button>
@@ -2716,8 +2705,6 @@
     <input type="hidden" id="so-lead-id">
     <div class="frow"><label class="flabel">Plan</label>
       <select class="fs" id="so-plan" onchange="changeOnboardingPlan()">
-        <option value="standard">Standard: $2,500 + GST build, then $600/month + GST</option>
-        <option value="growth">Growth / Custom: build quoted on the call, then $1,200/month + GST</option>
       </select>
     </div>
     <div style="display:flex;gap:8px">
@@ -3258,7 +3245,7 @@
 <script src="assets/mc/02-ppl-leads-tasks.js?v=20261117b"></script>
 <script src="assets/mc/03-pipeline-board.js?v=20261117b"></script>
 <script src="assets/mc/04-scoreboard.js?v=20261126b"></script>
-<script src="assets/mc/05-pipeline.js?v=20261204d"></script>
+<script src="assets/mc/05-pipeline.js?v=20261205a"></script>
 <script src="assets/mc/06-hiring.js?v=20261117b"></script>
 <script src="assets/mc/07-ppl-clients.js?v=20261117b"></script>
 <script src="assets/mc/08-broadcast.js?v=20261117b"></script>
@@ -3267,7 +3254,7 @@
 <script src="assets/mc/11-meta-campaigns.js?v=20261117b"></script>
 <script src="assets/mc/12-finance.js?v=20261117b"></script>
 <script src="assets/mc/13-files-sops.js?v=20261119b"></script>
-<script src="assets/mc/14-settings-invoices.js?v=20261204a"></script>
+<script src="assets/mc/14-settings-invoices.js?v=20261205a"></script>
 <script src="assets/mc/15-alerts.js?v=20261117b"></script>
 <script src="assets/mc/16-team-reps.js?v=20261117b"></script>
 <script src="assets/mc/17-conversations-settings.js?v=20261129a"></script>

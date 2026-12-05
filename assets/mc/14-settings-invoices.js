@@ -557,9 +557,14 @@ const ONBOARDING_PLANS = {
     ],
   },
 };
+// Custom (was Growth) includes what Growth did. Any other offer added under
+// Offers & pricing ("QuoteLeads <name> - lead system build ...") gets Standard's.
+ONBOARDING_PLANS.custom = { ...ONBOARDING_PLANS.growth, label: 'Custom',
+  desc: 'QuoteLeads Custom - lead system build + first 30 days management' };
 function invoiceIncluded(inv) {
   const first = String((inv.line_items || [])[0]?.description || '');
-  const plan = Object.values(ONBOARDING_PLANS).find(p => first.startsWith(p.desc.split(' - ')[0] + ' - '));
+  const plan = Object.values(ONBOARDING_PLANS).find(p => first.startsWith(p.desc.split(' - ')[0] + ' - '))
+    || (/^QuoteLeads .+ - lead system build/.test(first) ? ONBOARDING_PLANS.standard : null);
   return plan ? plan.included : (INVOICE_INCLUDED[inv.offer_type] || []);
 }
 // Not in business_settings, so kept here with the rest of the invoice layout.
