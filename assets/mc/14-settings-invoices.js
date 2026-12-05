@@ -532,10 +532,11 @@ const INVOICE_INCLUDED = {
   ],
 };
 // Build invoices from "Send Onboarding + Invoice" (05-pipeline.js), matched on
-// the start of the line's description: what the build fee pays for.
+// the start of the line's description: what the build fee pays for. The fees
+// themselves are in Offers & pricing (sales_offers), not here.
 const ONBOARDING_PLANS = {
   standard: {
-    label: 'Standard', fee: 2500,
+    label: 'Standard',
     desc: 'QuoteLeads Standard - lead system build + first 30 days management',
     included: [
       'Custom survey funnel, branded to your business',
@@ -546,7 +547,7 @@ const ONBOARDING_PLANS = {
     ],
   },
   growth: {
-    label: 'Growth', fee: 5000,
+    label: 'Growth',
     desc: 'QuoteLeads Growth - lead system build + first 30 days management',
     included: [
       'Custom survey funnels, branded to your business',

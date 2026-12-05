@@ -869,7 +869,7 @@ let _soLead = null;
 // A plan on Send Onboarding + Invoice is an offer: its build fee and invoice line.
 function onboardingPlan(key) {
   const o = offerByKey(key) || (_offers || [])[0] || null;
-  return { fee: Number(o?.build_fee ?? 2500), desc: o?.invoice_desc || `QuoteLeads ${o?.name || 'Standard'} - lead system build + first 30 days management` };
+  return { fee: Number(o?.build_fee ?? 0), desc: o?.invoice_desc || `QuoteLeads ${o?.name || 'Standard'} - lead system build + first 30 days management` };
 }
 function onboardingInvoice() {
   const l = _soLead;
