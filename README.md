@@ -51,7 +51,7 @@ AI agent and books callbacks.
   Supabase URL and publishable key).
 - Backend: the `reactivation` edge function and the `rx_*` tables in
   ql-backend (`mc/supabase`). The number is ql-hq's shared number, so replies
-  arrive at ql-hq's `twilio-inbound-sms`, which asks `reactivation-route`
+  arrive at ql-hq's `sms-inbound`, which asks `reactivation-route`
   first: a reactivation lead texted more recently than by any ql-hq company
   gets the reactivation agent.
 
