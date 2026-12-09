@@ -478,7 +478,7 @@
           <span style="font-family:var(--code);color:var(--acc)">{company_name}</span>,
           <span style="font-family:var(--code);color:var(--acc)">{rep_name}</span>,
           <span style="font-family:var(--code);color:var(--acc)">{rep_email}</span>,
-          <span style="font-family:var(--code);color:var(--acc)">{guarantee}</span> (the guarantee below), and in offer emails
+          <span style="font-family:var(--code);color:var(--acc)">{guarantee}</span> and <span style="font-family:var(--code);color:var(--acc)">{terms_link}</span> (from the terms picked when it sends, see Terms below), and in offer emails
           <span style="font-family:var(--code);color:var(--acc)">{offer_name}</span>,
           <span style="font-family:var(--code);color:var(--acc)">{build_fee}</span> and
           <span style="font-family:var(--code);color:var(--acc)">{monthly_fee}</span> (from Offers &amp; pricing below).
@@ -498,13 +498,9 @@
         <div style="font-size:12px;color:var(--ink3);line-height:1.6;margin-bottom:10px">Each offer is a <b>Send &lt;name&gt;</b> button on a lead, its own email below and a plan on Send Onboarding + Invoice. One offer goes to a lead, whichever it is. Change a price here and every offer email and invoice uses it. Untick <b>On leads</b> to hide an offer without losing it.</div>
         <div id="offers-editor" style="margin-bottom:22px"></div>
 
-        <div class="sl">Guarantee <div class="sl-line"></div></div>
-        <div style="font-size:12px;color:var(--ink3);line-height:1.6;margin-bottom:10px">One guarantee for every niche. It's filled in wherever an email has <span style="font-family:var(--code);color:var(--acc)">{guarantee}</span> (the offer email has it after "No lock-in"). Leave it empty when there's no guarantee on offer and it's left out of the emails, gap and all.</div>
-        <div class="frow"><textarea class="fta" id="tpl-guarantee-text" style="min-height:200px;line-height:1.6" placeholder="Empty: no guarantee goes in the emails"></textarea></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:22px">
-          <button class="btn btn-p btn-sm" onclick="saveGuaranteeText()">Save guarantee</button>
-          <span id="tpl-guarantee-note" style="font-size:12px;color:var(--ink3)"></span>
-        </div>
+        <div class="sl">Terms &amp; guarantee <div class="sl-line"></div></div>
+        <div style="font-size:12px;color:var(--ink3);line-height:1.6;margin-bottom:10px">The guarantee and terms page an offer goes out with. Picked in the send window before an offer email sends, with the <b>default</b> already selected. The offer email's wording fills <span style="font-family:var(--code);color:var(--acc)">{guarantee}</span>; the welcome email (once they sign up) uses the welcome wording of the terms that lead was sent. <span style="font-family:var(--code);color:var(--acc)">{terms_link}</span> in either is the terms link. For a promotion, <b>Copy as new</b>, change the wording and link, and set an end date: after that day it drops off the list. Change sent terms by copying, not editing, so each client keeps what they were offered.</div>
+        <div id="terms-editor" style="margin-bottom:22px"></div>
 
         <div id="tpl-offer-sections"></div>
 
@@ -2126,6 +2122,7 @@
     <div class="frow"><label class="flabel">To</label><input class="fi" id="se-to" disabled></div>
     <div class="frow" id="se-from-row" style="display:none"><label class="flabel">Send as <span style="font-size:12px;color:var(--ink3);font-weight:400">their name, signature and reply-to</span></label><select class="fs" id="se-from" onchange="changeSendAs()"></select></div>
     <div class="frow"><label class="flabel">Niche <span style="font-size:12px;color:var(--ink3);font-weight:400">which version of the email</span></label><select class="fs" id="se-niche" onchange="changeSendNiche()"></select></div>
+    <div class="frow" id="se-terms-row" style="display:none"><label class="flabel">Terms <span style="font-size:12px;color:var(--ink3);font-weight:400">the guarantee and terms link this offer goes out with</span></label><select class="fs" id="se-terms" onchange="changeSendTerms()"></select></div>
     <div class="frow"><label class="flabel">From name <span style="font-size:12px;color:var(--ink3);font-weight:400">the name they see it from</span></label><input class="fi" id="se-fromname" maxlength="80"></div>
     <div class="frow"><label class="flabel">Reply-To <span style="font-size:12px;color:var(--ink3);font-weight:400">replies come back here</span></label><input class="fi" id="se-replyto" type="email" placeholder="your login email"></div>
     <div class="frow"><label class="flabel">Subject</label><input class="fi" id="se-subject" oninput="_seDraft&&(_seDraft.edited=true)"></div>
@@ -3245,7 +3242,7 @@
 <script src="assets/mc/02-ppl-leads-tasks.js?v=20261117b"></script>
 <script src="assets/mc/03-pipeline-board.js?v=20261117b"></script>
 <script src="assets/mc/04-scoreboard.js?v=20261126b"></script>
-<script src="assets/mc/05-pipeline.js?v=20261205a"></script>
+<script src="assets/mc/05-pipeline.js?v=20261209a"></script>
 <script src="assets/mc/06-hiring.js?v=20261117b"></script>
 <script src="assets/mc/07-ppl-clients.js?v=20261117b"></script>
 <script src="assets/mc/08-broadcast.js?v=20261117b"></script>

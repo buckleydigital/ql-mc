@@ -476,7 +476,7 @@ let _tplNiche = '';          // the niche being edited; '' is the default
 let _tplExtraNiches = [];    // added here but not saved yet
 async function loadEmailTemplates(fromSelect) {
   if (fromSelect === true) _tplNiche = $('tpl-niche').value;
-  else { _emailTpls = null; loadNoAnswerEmail(); loadGuaranteeText(); }
+  else { _emailTpls = null; loadNoAnswerEmail(); renderTermsEditor(); }
   if (fromSelect !== true) { await renderOffersEditor(); renderOfferTemplateSections(); }
   const tpls = await ensureEmailTemplates(); if (!tpls) return;
   const list = knownNiches(tpls);
@@ -518,23 +518,130 @@ async function deleteTemplateNiche() {
   loadEmailTemplates(false);
   toast('Deleted ✓');
 }
-// The guarantee: one setting in business_settings, filled in for {guarantee}.
-// Empty means no guarantee, and the emails leave it out.
-async function loadGuaranteeText() {
-  const { data, error } = await db.from('business_settings').select('guarantee_text').limit(1).maybeSingle();
-  if (error) return;
-  _guaranteeText = data?.guarantee_text || '';
-  setVal('tpl-guarantee-text', _guaranteeText);
+/* ═══ TERMS ═══
+   sales_terms: the guarantee and terms page a lead is sold on. Each set has
+   the offer email wording ({guarantee} in offer emails), the welcome email
+   wording ({guarantee} in ql-hq's welcome email once they sign up) and a
+   terms link ({terms_link} in both). One is the default, picked in the send
+   window unless someone chooses another; a set with an end date drops off the
+   list after that day. The lead keeps the set it was sent (leads.terms_key). */
+let _salesTerms = null;
+async function ensureTerms(force) {
+  if (_salesTerms && !force) return _salesTerms;
+  const { data, error } = await db.from('sales_terms')
+    .select('key,name,offer_text,welcome_text,terms_url,is_default,active,ends_on,sort').order('sort').order('created_at');
+  if (error) { toast('Could not load terms: ' + error.message, true); return null; }
+  _salesTerms = data || [];
+  return _salesTerms;
 }
-async function saveGuaranteeText() {
-  const val = $('tpl-guarantee-text').value.trim();
-  const existing = await db.from('business_settings').select('id').limit(1).single();
-  if (!existing.data) { toast('Save Business Settings once first', true); return; }
-  const { error } = await db.from('business_settings').update({ guarantee_text: val || null, updated_at: now() }).eq('id', existing.data.id);
+const todayAU = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+const termsUsable = t => !!t && t.active !== false && (!t.ends_on || t.ends_on >= todayAU());
+const termsByKey = k => (_salesTerms || []).find(t => t.key === k) || null;
+const defaultTerms = () => (_salesTerms || []).find(t => t.is_default && termsUsable(t)) || null;
+// The guarantee as it goes in an offer email, link filled in.
+const termsOfferText = t => String(t?.offer_text || '').replace(/\{terms_link\}/g, t?.terms_url || '').trim();
+
+async function renderTermsEditor() {
+  const host = $('terms-editor'); if (!host) return;
+  const list = await ensureTerms(true); if (!list) return;
+  const { data: used } = await db.from('leads').select('terms_key').not('terms_key', 'is', null).limit(10000);
+  const counts = {};
+  (used || []).forEach(r => { counts[r.terms_key] = (counts[r.terms_key] || 0) + 1; });
+  const today = todayAU();
+  const card = (t) => {
+    const k = t ? t.key : '';
+    const ended = t && t.ends_on && t.ends_on < today;
+    const n = t ? counts[t.key] || 0 : 0;
+    const status = !t ? '' : [t.is_default ? '<b style="color:var(--acc)">Default</b>' : '',
+      t.active ? '' : 'Hidden', ended ? 'Ended ' + new Date(t.ends_on + 'T00:00').toLocaleDateString('en-AU') : '',
+      n ? `Sent to ${n} lead${n === 1 ? '' : 's'}` : 'Not sent yet'].filter(Boolean).join(' · ');
+    return `<div data-terms="${esc(k)}" style="border:1px solid var(--bd);border-radius:var(--r);padding:12px 14px;margin-bottom:12px${t ? '' : ';border-style:dashed'}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="font-family:var(--mono);font-size:12px;font-weight:600;color:var(--acc)">${t ? esc(t.name) : 'ADD NEW TERMS'}</div>
+        <div style="font-size:12px;color:var(--ink3)">${status}</div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div class="frow" style="flex:1 1 220px"><label class="flabel">Name (shown in the send window)</label><input class="fi" data-tf="name" maxlength="60" value="${esc(t?.name || '')}" placeholder="e.g. December promo: 30-day refund"></div>
+        <div class="frow" style="flex:2 1 300px"><label class="flabel">Terms link <span style="font-weight:400;color:var(--ink3)">fills {terms_link}</span></label><input class="fi" data-tf="terms_url" type="url" value="${esc(t?.terms_url || '')}" placeholder="https://quoteleads.com.au/..."></div>
+        <div class="frow" style="flex:0 1 160px"><label class="flabel">Ends on <span style="font-weight:400;color:var(--ink3)">optional</span></label><input class="fi" data-tf="ends_on" type="date" value="${esc(t?.ends_on || '')}"></div>
+      </div>
+      <div class="frow"><label class="flabel">Offer email wording <span style="font-weight:400;color:var(--ink3)">fills {guarantee} in offer emails. Use {terms_link} for the link. Empty: no guarantee</span></label><textarea class="fta" data-tf="offer_text" style="min-height:${t ? 170 : 90}px;line-height:1.6">${esc(t?.offer_text || '')}</textarea></div>
+      <div class="frow"><label class="flabel">Welcome email wording <span style="font-weight:400;color:var(--ink3)">fills {guarantee} in the welcome email once they sign up</span></label><textarea class="fta" data-tf="welcome_text" style="min-height:${t ? 140 : 90}px;line-height:1.6">${esc(t?.welcome_text || '')}</textarea></div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        ${t ? `<label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" data-tf="active"${t.active ? ' checked' : ''}> In the send window</label>
+        <button class="btn btn-p btn-sm" onclick="saveTerms('${esc(k)}')">Save</button>
+        ${t.is_default ? '' : `<button class="btn btn-sm" onclick="makeTermsDefault('${esc(k)}')">Make default</button>`}
+        <button class="btn btn-sm" onclick="copyTerms('${esc(k)}')">Copy as new</button>
+        ${n || t.is_default ? '' : `<button class="btn btn-danger btn-sm" onclick="deleteTerms('${esc(k)}')">Delete</button>`}`
+        : `<button class="btn btn-p btn-sm" onclick="addTerms()">Add terms</button>`}
+      </div>
+    </div>`;
+  };
+  host.innerHTML = list.map(card).join('') + card(null);
+}
+function termsVals(key) {
+  const box = document.querySelector(`#terms-editor [data-terms="${CSS.escape(key)}"]`);
+  const v = f => box.querySelector(`[data-tf="${f}"]`);
+  return { name: v('name').value.trim(), terms_url: v('terms_url').value.trim() || null,
+    ends_on: v('ends_on').value || null, offer_text: v('offer_text').value.trim() || null,
+    welcome_text: v('welcome_text').value.trim() || null, ...(v('active') ? { active: v('active').checked } : {}) };
+}
+function termsCheck(vals) {
+  if (!vals.name) { toast('Give the terms a name', true); return false; }
+  if (vals.terms_url && !/^https:\/\/\S+$/.test(vals.terms_url)) { toast('The terms link must start with https://', true); return false; }
+  if ((vals.offer_text || vals.welcome_text || '').includes('{terms_link}') && !vals.terms_url) { toast('The wording uses {terms_link}, so add the terms link', true); return false; }
+  return true;
+}
+async function saveTerms(key) {
+  const vals = termsVals(key); if (!termsCheck(vals)) return;
+  const t = termsByKey(key);
+  if (t?.is_default && vals.active === false) { toast('The default terms can\'t be hidden. Make other terms the default first.', true); return; }
+  const n = await db.from('leads').select('id', { count: 'exact', head: true }).eq('terms_key', key);
+  const changed = t && ['offer_text', 'welcome_text', 'terms_url'].some(f => (t[f] || null) !== vals[f]);
+  if (changed && n.count && !confirm(`These terms have been sent to ${n.count} lead${n.count === 1 ? '' : 's'}. Their welcome emails will use the new wording too.\n\nFor different terms, use "Copy as new" instead. Save anyway?`)) return;
+  const { error } = await db.from('sales_terms').update({ ...vals, updated_at: now() }).eq('key', key);
   if (error) { toast('Error: ' + error.message, true); return; }
-  _guaranteeText = val;
-  setText('tpl-guarantee-note', 'Last saved just now');
-  toast(val ? 'Guarantee saved ✓' : 'Guarantee cleared: emails go out without one ✓');
+  toast('Terms saved ✓');
+  await renderTermsEditor();
+}
+async function addTerms() {
+  const vals = termsVals(''); if (!termsCheck(vals)) return;
+  const list = await ensureTerms(true); if (!list) return;
+  let key = vals.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'terms';
+  for (let n = 2; list.some(t => t.key === key); n++) key = key.replace(/_\d+$/, '') + '_' + n;
+  const { error } = await db.from('sales_terms').insert({ ...vals, key, active: true, is_default: false,
+    sort: Math.max(0, ...list.map(t => t.sort || 0)) + 1 });
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast(`${vals.name} added ✓ Pick it in the send window, or make it the default.`);
+  await renderTermsEditor();
+}
+function copyTerms(key) {
+  const t = termsByKey(key); if (!t) return;
+  const box = document.querySelector('#terms-editor [data-terms=""]');
+  const set = (f, v) => { box.querySelector(`[data-tf="${f}"]`).value = v || ''; };
+  set('name', t.name + ' (copy)'); set('terms_url', t.terms_url); set('ends_on', '');
+  set('offer_text', t.offer_text); set('welcome_text', t.welcome_text);
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Copied into Add new terms below. Change it, then Add terms.');
+}
+async function makeTermsDefault(key) {
+  const t = termsByKey(key); if (!t) return;
+  if (!termsUsable(t)) { toast('Those terms are hidden or ended. Show them, or clear the end date, first.', true); return; }
+  if (!confirm(`Make "${t.name}" the default? Offer emails will go out with it unless someone picks other terms.`)) return;
+  const off = await db.from('sales_terms').update({ is_default: false, updated_at: now() }).eq('is_default', true);
+  if (off.error) { toast('Error: ' + off.error.message, true); return; }
+  const { error } = await db.from('sales_terms').update({ is_default: true, active: true, updated_at: now() }).eq('key', key);
+  if (error) { toast('Error: ' + error.message, true); await renderTermsEditor(); return; }
+  toast(`${t.name} is now the default ✓`);
+  await renderTermsEditor();
+}
+async function deleteTerms(key) {
+  const t = termsByKey(key); if (!t) return;
+  if (!confirm(`Delete "${t.name}"? It hasn't been sent to anyone.`)) return;
+  const { error } = await db.from('sales_terms').delete().eq('key', key);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Deleted ✓');
+  await renderTermsEditor();
 }
 
 // The automatic no-answer follow-ups live in business_settings, not
@@ -598,6 +705,7 @@ function renderLeadEmailButtons(l) {
   const host = $('el-offer-btns'), fup = $('el-send-followup'), note = $('el-email-note');
   if (!host) return;
   if (!_offers) { ensureOffers().then(() => { if (_offers && $('el-id').value === l.id) renderLeadEmailButtons(l); }); }
+  if (!_salesTerms && l.terms_key && l.terms_key !== 'none') { ensureTerms().then(() => { if (_salesTerms && $('el-id').value === l.id) renderLeadEmailButtons(l); }); }
   const hasEmail = !!(l.email || '').trim();
   const fupSent = !!l.followup_sent_at;
 
@@ -626,6 +734,7 @@ function renderLeadEmailButtons(l) {
   if (offerSent) {
     const at = l.info_sent_at || l.info_5k_sent_at || l.offer_sent_at;
     parts.push((offerByKey(sentKey)?.name || 'Offer') + ' offer sent' + (at ? ' ' + when(at) : ''));
+    if (l.terms_key) parts.push('Terms: ' + (l.terms_key === 'none' ? 'no guarantee' : termsByKey(l.terms_key)?.name || l.terms_key));
   }
   if (fupSent) parts.push('Follow-up sent ' + when(l.followup_sent_at));
   if (l.no_answer_email_sent_at) parts.push('No-answer email sent ' + when(l.no_answer_email_sent_at));
@@ -721,10 +830,25 @@ async function openSendEmail(kind) {
   $('se-niche').value = pickNiche;
   // Fetched each time, so a guarantee changed a minute ago is the one sent.
   {
-    const { data: bs } = await db.from('business_settings').select('sales_from_name,guarantee_text').limit(1).maybeSingle();
+    const { data: bs } = await db.from('business_settings').select('sales_from_name').limit(1).maybeSingle();
     _salesFromNameTpl = bs?.sales_from_name || '';
-    _guaranteeText = bs?.guarantee_text || '';
   }
+  // Terms: an offer picks them here, the default first. Any other email uses
+  // the terms this lead was already sent, else the default.
+  if (!(await ensureTerms(true))) return;
+  const termsSel = $('se-terms'), termsRow = $('se-terms-row');
+  if (isOfferKind(kind)) {
+    const usable = _salesTerms.filter(termsUsable);
+    const def = defaultTerms();
+    termsSel.innerHTML = usable.map(t => `<option value="${esc(t.key)}">${esc(t.name)}${t.is_default ? ' (default)' : ''}</option>`).join('')
+      + (IS_REP ? '' : '<option value="">No guarantee</option>');
+    termsSel.value = def ? def.key : (usable[0]?.key || '');
+    termsRow.style.display = '';
+  } else {
+    termsSel.innerHTML = '';
+    termsRow.style.display = 'none';
+  }
+  _guaranteeText = termsOfferText(isOfferKind(kind) ? termsByKey(termsSel.value) : (lead.terms_key === 'none' ? null : termsByKey(lead.terms_key) || defaultTerms()));
 
   const { data: { session } } = await db.auth.getSession();
   const myId = session?.user?.id;
@@ -757,6 +881,17 @@ async function openSendEmail(kind) {
   closeModal('m-edit-lead');
   $('m-send-email').classList.add('stacked');
   openModal('m-send-email');
+}
+
+// Other terms for this offer. The guarantee goes in when it sends, so the
+// message only changes if it had no {guarantee} because the last terms had none.
+function changeSendTerms() {
+  if (!_seDraft) return;
+  const t = termsByKey($('se-terms').value);
+  const had = !!(_guaranteeText || '').trim();
+  _guaranteeText = termsOfferText(t);
+  if (!had && _guaranteeText && !_seDraft.edited) fillSendDraft(_seDraft.identity || { name: '', email: '' });
+  renderSendGuarantee();
 }
 
 async function changeSendAs() {
@@ -808,7 +943,7 @@ function renderSendGuarantee() {
   setText('se-guarantee-text', g);
   setText('se-guarantee-note', missing
     ? 'The {guarantee} placeholder has been removed from the message. Put {guarantee} back where the guarantee should go: offer emails can\'t be sent without it.'
-    : 'Goes in where {guarantee} is in the message. Set by an admin under Templates, so it can\'t be changed here.');
+    : 'Goes in where {guarantee} is in the message. From the terms picked above, set by an admin under Templates > Terms, so it can\'t be changed here.');
   $('se-guarantee-note').style.color = missing ? 'var(--red)' : '';
 }
 
@@ -831,6 +966,7 @@ async function sendSalesEmail() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
       body: JSON.stringify({ lead_id: id, kind, subject, body, from_name: fromName, reply_to: replyTo,
+        ...(isOfferKind(kind) ? { terms_key: $('se-terms').value || '' } : {}),
         ...(IS_REP ? {} : { send_as: $('se-from').value }) }),
     });
     const out = await res.json().catch(() => ({}));
@@ -846,6 +982,7 @@ async function sendSalesEmail() {
         else if (kind === 'info_5k') l.info_5k_sent_at = at;
         else l.offer_sent_at = l.offer_sent_at || at;
         l.offer_key = offerByKind(kind)?.key || l.offer_key;
+        if (out.terms_key) l.terms_key = out.terms_key;
       } else l.followup_sent_at = at;
       renderLeadEmailButtons(l);
     }
