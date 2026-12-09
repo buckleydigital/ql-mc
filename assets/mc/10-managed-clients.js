@@ -188,9 +188,11 @@ async function openEditClient(type,c) {
     setVal('ep-postcodes',epPc);
     setVal('ep-weekly-cap',c.weekly_cap!=null?c.weekly_cap:'');
     setVal('ep-monthly-cap',c.monthly_cap!=null?c.monthly_cap:'');
-    await refreshCampaignDropdowns();setCheckedCampaigns('ep-campaign-picker',c.meta_campaign_ids||[]);
+    await refreshCampaignDropdowns();setCheckedCampaigns('ep-campaign-picker',c.meta_campaign_ids||[]);fillCampaignBox('ep-campaign-ids',c.meta_campaign_ids||[]);
     const capStatusEl=$('ep-meta-cap-status');
-    if(capStatusEl){if(c.meta_cap_paused){capStatusEl.innerHTML=`<div style="background:var(--red-dim);border:1px solid var(--red);border-radius:var(--r);padding:8px 10px;margin:6px 0;font-family:var(--mono);font-size:12px;color:var(--red)">⚠ Campaigns paused - ${esc(c.meta_cap_pause_reason||'cap hit')}<br><span style="color:var(--ink3);font-size:12px">${c.meta_cap_paused_at?'at '+new Date(c.meta_cap_paused_at).toLocaleString():''}</span><br><button class="btn btn-xs" style="margin-top:6px" onclick="metaUnpauseClient('${c.id}')">Unpause campaigns</button></div>`;}else{capStatusEl.innerHTML='';}}
+    const billingPaused=(c.meta_billing_paused_campaigns||[]);
+    if(capStatusEl&&billingPaused.length){capStatusEl.innerHTML=`<div style="background:var(--red-dim);border:1px solid var(--red);border-radius:var(--r);padding:8px 10px;margin:6px 0;font-family:var(--mono);font-size:12px;color:var(--red)">⚠ ${billingPaused.length} campaign${billingPaused.length===1?'':'s'} paused: card payment failed<br><span style="color:var(--ink3);font-size:12px">${c.meta_billing_paused_at?'at '+new Date(c.meta_billing_paused_at).toLocaleString()+' · ':''}turns back on automatically once they've paid and resumed</span></div>`;}
+    else if(capStatusEl){if(c.meta_cap_paused){capStatusEl.innerHTML=`<div style="background:var(--red-dim);border:1px solid var(--red);border-radius:var(--r);padding:8px 10px;margin:6px 0;font-family:var(--mono);font-size:12px;color:var(--red)">⚠ Campaigns paused - ${esc(c.meta_cap_pause_reason||'cap hit')}<br><span style="color:var(--ink3);font-size:12px">${c.meta_cap_paused_at?'at '+new Date(c.meta_cap_paused_at).toLocaleString():''}</span><br><button class="btn btn-xs" style="margin-top:6px" onclick="metaUnpauseClient('${c.id}')">Unpause campaigns</button></div>`;}else{capStatusEl.innerHTML='';}}
     setVal('ep-delivery-method',c.delivery_method||'email');
     setVal('ep-delivery-email',c.delivery_email||'');
     setVal('ep-delivery-phone',c.delivery_phone||'');
@@ -374,7 +376,9 @@ async function updateClient(type) {
     const _cfRaw=$('ep-custom-fields').value.trim();const _customFields=_cfRaw?{_text:_cfRaw}:{};
     const _weeklyCap=$('ep-weekly-cap').value!==''?parseInt($('ep-weekly-cap').value):null;
     const _monthlyCap=$('ep-monthly-cap').value!==''?parseInt($('ep-monthly-cap').value):null;
-    const _epMetaCampaignIds=getCheckedCampaigns('ep-campaign-picker');
+    const _epBad=invalidCampaignIdsInBox('ep-campaign-ids');
+    if(_epBad.length){toast('Campaign IDs are numbers only: '+_epBad.join(', '),true);return;}
+    const _epMetaCampaignIds=[...new Set([...getCheckedCampaigns('ep-campaign-picker'),...campaignIdsFromBox('ep-campaign-ids')])];
     const _activeNiches=$('ep-active-niches').value.split(',').map(s=>s.trim()).filter(Boolean);
     d={company_name:$('ep-co').value.trim(),contact_name:$('ep-cn').value.trim(),email:$('ep-em').value.trim(),phone:$('ep-ph').value.trim(),niche:$('ep-niche').value,active_niches:_activeNiches,lead_price:_price,meta_cpl:_metaCpl,balance:_balCalc>=0?_balCalc:0,leads_delivered:_ld,total_leads_purchased:_tlp,leads_scrubbed:_scrubbed,stage:$('ep-stage').value,...churnedPatch('ep'),cx_score:$('ep-cx').value!==''?parseInt($('ep-cx').value):null,notes:$('ep-notes').value.trim(),postcodes:_postcodes,weekly_cap:_weeklyCap,monthly_cap:_monthlyCap,meta_campaign_ids:_epMetaCampaignIds.length?_epMetaCampaignIds:null,delivery_method:$('ep-delivery-method').value,delivery_email:$('ep-delivery-email').value.trim()||null,delivery_phone:$('ep-delivery-phone').value.trim()||null,custom_fields:_customFields,ql_hq_company_id:$('ep-ql-hq-id').value.trim()||null,has_quoteleads_platform_account:$('ep-has-ql-account').value==='true',hq_bearer_token:$('ep-hq-bearer-token').value.trim()||null,client_webhook:$('ep-client-webhook').value.trim()||null,webhook_auth_mode:(($('ep-webhook-auth').value!=='none'&&$('ep-webhook-secret').value.trim())?$('ep-webhook-auth').value:'none'),webhook_auth_header:($('ep-webhook-auth').value==='header'?($('ep-webhook-header').value.trim()||'Authorization'):null),webhook_auth_enabled:$('ep-webhook-auth').value==='signature'&&!!$('ep-webhook-secret').value.trim(),webhook_secret:$('ep-webhook-secret').value.trim()||null,has_custom_integration:$('ep-has-custom-integration').value==='true',meta_cap_paused:false,meta_cap_paused_at:null,meta_cap_pause_reason:null,updated_at:now()};
     const {count:deliveredCount}=await db.from('ppl_order_log').select('id',{count:'exact',head:true}).eq('client_id',id).eq('status','delivered');
@@ -511,7 +515,9 @@ async function saveClient(type) {
     const _pplCfRaw=$('ppl-custom-fields')?.value.trim()||'';const _pplCf=_pplCfRaw?{_text:_pplCfRaw}:{};
     const _pplWeeklyCap=$('ppl-weekly-cap')?.value!==''?parseInt($('ppl-weekly-cap').value)||null:null;
     const _pplMonthlyCap=$('ppl-monthly-cap')?.value!==''?parseInt($('ppl-monthly-cap').value)||null:null;
-    const _pplMetaCampaignIds=getCheckedCampaigns('ppl-campaign-picker');
+    const _pplBad=invalidCampaignIdsInBox('ppl-campaign-ids');
+    if(_pplBad.length){toast('Campaign IDs are numbers only: '+_pplBad.join(', '),true);return;}
+    const _pplMetaCampaignIds=[...new Set([...getCheckedCampaigns('ppl-campaign-picker'),...campaignIdsFromBox('ppl-campaign-ids')])];
     d={type:'ppl',company_name:$('ppl-co').value.trim(),contact_name:$('ppl-cn').value.trim(),email:$('ppl-em').value.trim(),niche:$('ppl-niche').value,lead_price:parseFloat($('ppl-price').value)||0,meta_cpl:parseFloat($('ppl-meta-cpl').value)||null,leads_delivered:parseInt($('ppl-ld').value)||0,total_leads_purchased:parseInt($('ppl-tlp').value)||0,leads_scrubbed:parseInt($('ppl-scrubbed').value)||0,stage:$('ppl-stage').value,cx_score:$('ppl-cx').value!==''?parseInt($('ppl-cx').value):null,postcodes:_pplPostcodes,weekly_cap:_pplWeeklyCap,monthly_cap:_pplMonthlyCap,meta_campaign_ids:_pplMetaCampaignIds.length?_pplMetaCampaignIds:null,delivery_method:$('ppl-delivery-method').value,delivery_email:$('ppl-delivery-email').value.trim()||null,delivery_phone:$('ppl-delivery-phone').value.trim()||null,custom_fields:_pplCf,ql_hq_company_id:$('ppl-ql-hq-id').value.trim()||null,has_quoteleads_platform_account:$('ppl-has-ql-account').value==='true',hq_bearer_token:$('ppl-hq-bearer-token').value.trim()||null,created_at:now()};
     if (!d.company_name) { toast('Company name required',true); return; }
   } else {
@@ -524,7 +530,7 @@ async function saveClient(type) {
     const {data:_sd2}=await db.auth.getSession();
     if(_sd2?.session)fetch(`${_ep}/functions/v1/sync-to-hq`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${_sd2.session.access_token}`},body:JSON.stringify({ql_hq_company_id:d.ql_hq_company_id,email:d.delivery_email,sms_number:d.delivery_phone,webhook_url:null,postcodes:d.postcodes})}).catch(e=>console.warn('sync-to-hq:',e));
   }
-  if (type==='ppl') {['ppl-co','ppl-cn','ppl-em','ppl-price','ppl-meta-cpl','ppl-ld','ppl-tlp','ppl-scrubbed','ppl-postcodes','ppl-delivery-email','ppl-delivery-phone','ppl-ql-hq-id','ppl-hq-bearer-token'].forEach(id=>{if($(id))$(id).value='';});setCheckedCampaigns('ppl-campaign-picker',[]);}
+  if (type==='ppl') {['ppl-co','ppl-cn','ppl-em','ppl-price','ppl-meta-cpl','ppl-ld','ppl-tlp','ppl-scrubbed','ppl-postcodes','ppl-delivery-email','ppl-delivery-phone','ppl-ql-hq-id','ppl-hq-bearer-token','ppl-campaign-ids'].forEach(id=>{if($(id))$(id).value='';});setCheckedCampaigns('ppl-campaign-picker',[]);}
   else ['mg-co','mg-cn','mg-em','mg-acc','mg-budget','mg-fee','mg-start','mg-last-pay','mg-next-pay'].forEach(id=>{$(id).value='';});
   closeModal('m-'+type); toast('Client saved ✓');
   type==='ppl'?loadPPL():loadManaged();

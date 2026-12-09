@@ -387,6 +387,26 @@ async function refreshCampaignDropdowns() {
   });
 }
 
+// Campaign IDs typed into the box under a picker (for campaigns not in the
+// Meta Campaigns list), and filling that box with a client's IDs the picker
+// can't show.
+function campaignIdsFromBox(boxId) {
+  const el=$(boxId);
+  if(!el) return [];
+  return [...new Set(el.value.split(/[\s,]+/).map(s=>s.trim()).filter(s=>/^\d{6,}$/.test(s)))];
+}
+function invalidCampaignIdsInBox(boxId) {
+  const el=$(boxId);
+  if(!el) return [];
+  return el.value.split(/[\s,]+/).map(s=>s.trim()).filter(s=>s&&!/^\d{6,}$/.test(s));
+}
+function fillCampaignBox(boxId, metaIds) {
+  const el=$(boxId);
+  if(!el) return;
+  const listed=new Set((_campaignsCache||[]).map(c=>c.meta_campaign_id));
+  el.value=(metaIds||[]).filter(id=>!listed.has(id)).join(', ');
+}
+
 function getCheckedCampaigns(pickerId) {
   const el=$(pickerId);
   if(!el) return [];
