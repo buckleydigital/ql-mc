@@ -142,7 +142,7 @@ async function miSave() {
     email: email, sender_name: $('mi-sender').value.trim(), username: $('mi-user').value.trim() || email,
     smtp_host: $('mi-smtp-host').value.trim(), smtp_port: smtpPort, smtp_secure: smtpPort === 465,
     imap_host: $('mi-imap-host').value.trim(), imap_port: Number($('mi-imap-port').value) || 993, imap_secure: true,
-    daily_limit: Math.max(1, Math.min(100, Number($('mi-limit').value) || 20)),
+    daily_limit: Math.max(1, Number($('mi-limit').value) || 20),
   };
   if (id) p.id = id;
   if (pass) p.password = pass;
@@ -418,7 +418,7 @@ async function miCsvPick(file) {
       email: email, sender_name: name, username: get(r, 'username') || email, password: password,
       smtp_host: smtp_host, smtp_port: Number(get(r, 'smtp_port')) || 465,
       imap_host: imap_host, imap_port: Number(get(r, 'imap_port')) || 993,
-      daily_limit: Math.max(1, Math.min(100, Number(get(r, 'daily_limit')) || 20)),
+      daily_limit: Math.max(1, Number(get(r, 'daily_limit')) || 20),
     };
     row.problem = !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? 'no valid email' : !password ? 'no password' : (!smtp_host || !imap_host) ? 'missing SMTP or IMAP server' : '';
     row.existing = (miInboxes.find(function (i) { return String(i.email).toLowerCase() === email; }) || {}).id || null;

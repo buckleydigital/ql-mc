@@ -1036,7 +1036,7 @@
             <div class="frow" style="margin:0"><label class="flabel">Send until</label><input class="fi" id="os-to" type="time"></div>
             <div class="frow" style="margin:0"><label class="flabel">Timezone</label>
               <select class="fi" id="os-tz"><option value="Australia/Brisbane">Brisbane (QLD)</option><option value="Australia/Melbourne">Sydney / Melbourne</option><option value="Australia/Adelaide">Adelaide</option><option value="Australia/Darwin">Darwin</option><option value="Australia/Perth">Perth</option></select></div>
-            <div class="frow" style="margin:0"><label class="flabel">Web searches a day (finding, US$0.01 each; 0 pauses)</label><input class="fi" id="os-searches" type="number" inputmode="numeric" min="0" max="2000"></div>
+            <div class="frow" style="margin:0"><label class="flabel">Web searches a day (finding, US$0.01 each; 0 pauses)</label><input class="fi" id="os-searches" type="number" inputmode="numeric" min="0"></div>
           </div>
           <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <button class="btn btn-p btn-sm or-save" type="button" onclick="saveSender()">Save sender</button>
@@ -1119,7 +1119,7 @@
               <div class="frow" style="margin:0"><label class="flabel">SMTP port</label><select class="fi" id="mi-smtp-port"><option value="465">465 (SSL)</option><option value="587">587 (STARTTLS)</option></select></div>
               <div class="frow" style="margin:0"><label class="flabel">IMAP server (replies)</label><input class="fi" id="mi-imap-host" autocomplete="off" placeholder="imap.example.com"></div>
               <div class="frow" style="margin:0"><label class="flabel">IMAP port</label><input class="fi" id="mi-imap-port" type="number" inputmode="numeric" value="993"></div>
-              <div class="frow" style="margin:0"><label class="flabel">Emails a day (new inboxes: start at 20)</label><input class="fi" id="mi-limit" type="number" inputmode="numeric" min="1" max="100" value="20"></div>
+              <div class="frow" style="margin:0"><label class="flabel">Emails a day (new inboxes: start at 20)</label><input class="fi" id="mi-limit" type="number" inputmode="numeric" min="1" value="20"></div>
             </div>
             <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <button class="btn btn-p btn-sm or-save" type="button" onclick="miSave()">Save inbox</button>

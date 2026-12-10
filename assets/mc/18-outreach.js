@@ -46,7 +46,7 @@ async function loadOutreach() {
           ' onchange="$(\'or-card-' + n.key + '\').classList.toggle(\'on\',this.checked)">' +
           '<b style="font-size:14px">' + jmEsc(n.label) + '</b></label>' +
         '<span class="or-live">' + (n.enabled ? 'On' : 'Off') + '</span>' +
-        '<label class="or-dt">per day<input class="fi" type="number" inputmode="numeric" min="0" max="2000" id="or-dt-' + n.key + '" value="' + Number(n.daily_target) + '"></label>' +
+        '<label class="or-dt">per day<input class="fi" type="number" inputmode="numeric" min="0" id="or-dt-' + n.key + '" value="' + Number(n.daily_target) + '"></label>' +
       '</div>' +
       '<div class="or-stats">' + jmEsc(stats) + '</div>' +
       '<div class="or-grid">' +
@@ -1239,7 +1239,7 @@ function renderAutopilot() {
       <span class="or-sub">Weekdays. Finds, verifies and scores new businesses each morning, then sends the best ones from our inboxes during the send window.</span>
     </div>
     <div class="or-grid">
-      <div class="frow" style="margin:0"><label class="flabel">New businesses a day (cap)</label><input class="fi" id="oa-cap" type="number" min="0" max="1000" value="${Number(a.daily_cap || 0)}"></div>
+      <div class="frow" style="margin:0"><label class="flabel">New businesses a day (cap)</label><input class="fi" id="oa-cap" type="number" min="0" value="${Number(a.daily_cap || 0)}"></div>
       <div class="frow" style="margin:0"><label class="flabel">Search starts at</label><input class="fi" id="oa-time" type="time" value="${esc(a.find_time || '06:00')}"></div>
     </div>
     <div class="or-sub" style="margin-top:10px;line-height:1.7">

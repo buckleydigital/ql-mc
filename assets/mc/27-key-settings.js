@@ -43,10 +43,10 @@ function renderKeySettings() {
       '<label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer"><input type="checkbox" id="ks-auto"' + (a.enabled ? ' checked' : '') + '> Autopilot sends Monday to Saturday</label>' +
     '</div>' +
     '<div class="or-grid">' +
-      ksField('ks-cap', 'New businesses emailed a day', a.daily_cap || 0, 'number', 0, 1000) +
-      ksField('ks-limit', 'Emails a day per inbox (' + active.length + ' active)', perInbox, 'number', 1, 100) +
-      ksField('ks-searches', 'Web searches a day (about US$0.0125 each, 0 pauses)', searches, 'number', 0, 2000) +
-      ksField('ks-target', 'New prospects to find a day', target, 'number', 0, 5000) +
+      ksField('ks-cap', 'New businesses emailed a day', a.daily_cap || 0, 'number', 0) +
+      ksField('ks-limit', 'Emails a day per inbox (' + active.length + ' active)', perInbox, 'number', 1) +
+      ksField('ks-searches', 'Web searches a day (about US$0.0125 each, 0 pauses)', searches, 'number', 0) +
+      ksField('ks-target', 'New prospects to find a day', target, 'number', 0) +
       ksField('ks-from', 'Send from', s.send_from || a.send_from || '08:30', 'time') +
       ksField('ks-to', 'Send until', s.send_to || a.send_to || '16:30', 'time') +
       '<div class="frow" style="margin:0"><label class="flabel">Follow-up emails</label>' +
@@ -63,7 +63,7 @@ function renderKeySettings() {
 
 function ksField(id, label, value, type, min, max) {
   return '<div class="frow" style="margin:0"><label class="flabel">' + jmEsc(label) + '</label>' +
-    '<input class="fi" id="' + id + '" type="' + type + '"' + (type === 'number' ? ' inputmode="numeric" min="' + min + '" max="' + max + '"' : '') +
+    '<input class="fi" id="' + id + '" type="' + type + '"' + (type === 'number' ? ' inputmode="numeric" min="' + min + '"' + (max != null ? ' max="' + max + '"' : '') : '') +
     ' value="' + orAttr(value) + '"></div>';
 }
 
@@ -94,7 +94,7 @@ async function saveKeySettings() {
   if (enabled && !ksData.auto.enabled &&
       !confirm('Switch autopilot on? It will email up to ' + n('ks-cap') + ' new businesses a day without anyone approving them.')) return;
   const follow = $('ks-follow').value === 'on';
-  const limit = Math.max(1, Math.min(100, n('ks-limit')));
+  const limit = Math.max(1, n('ks-limit'));
   const target = n('ks-target');
   const errors = [];
   const run = async function (p) { const r = await p; if (r.error) errors.push(r.error.message); };
