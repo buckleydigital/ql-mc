@@ -1128,13 +1128,12 @@ async function saveQuoteLeadsAISettings() {
   const btn = $('js-save-btn');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    // Texts or calls switched on against a number that cannot receive them is
-    // a setting that looks saved and then silently never fires.
+    // Texts switched on against a number that cannot receive them is a
+    // setting that looks saved and then silently never fires.
     const raw = $('js-number').value.trim();
     const textOn = $('js-enabled').checked;
-    const callOn = $('js-call-enabled').checked;
-    if ((textOn || callOn) && !/^(\+?61|0)4[0-9\s\-().]{8,}$/.test(raw)) {
-      throw new Error('Enter a valid Australian mobile, or switch texts and calls off.');
+    if (textOn && !/^(\+?61|0)4[0-9\s\-().]{8,}$/.test(raw)) {
+      throw new Error('Enter a valid Australian mobile, or switch texts off.');
     }
     const num = function (id, lo, hi, dflt) {
       const n = parseInt($(id).value, 10);
@@ -1145,12 +1144,10 @@ async function saveQuoteLeadsAISettings() {
       quoteleadsai_timezone: $('js-tz').value || 'Australia/Sydney',
       quoteleadsai_notify_number: raw || null,
       quoteleadsai_notify_enabled: textOn,
-      quoteleadsai_call_enabled: callOn,
+      quoteleadsai_call_enabled: false,
       quoteleadsai_quiet_start: $('js-quiet-start').value || '20:00',
       quoteleadsai_quiet_end: $('js-quiet-end').value || '07:30',
       quoteleadsai_daily_sms_cap: num('js-cap', 0, 100, 10),
-      quoteleadsai_call_cap: num('js-call-cap', 0, 20, 3),
-      quoteleadsai_call_voice: $('js-call-voice').value || 'Polly.Brian-Neural',
       quoteleadsai_model: $('js-model').value || null,
     };
 

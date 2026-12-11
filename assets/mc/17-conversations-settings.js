@@ -484,16 +484,10 @@ async function openQuoteLeadsAISettings() {
   setVal('js-brief', s.quoteleadsai_content_brief || '');
   setVal('js-number', s.quoteleadsai_notify_number || '');
   $('js-enabled').checked = s.quoteleadsai_notify_enabled === true;
-  $('js-call-enabled').checked = s.quoteleadsai_call_enabled === true;
   setVal('js-quiet-start', String(s.quoteleadsai_quiet_start || '20:00').slice(0, 5));
   setVal('js-quiet-end', String(s.quoteleadsai_quiet_end || '07:30').slice(0, 5));
   setVal('js-cap', s.quoteleadsai_daily_sms_cap == null ? 10 : s.quoteleadsai_daily_sms_cap);
-  setVal('js-call-cap', s.quoteleadsai_call_cap == null ? 3 : s.quoteleadsai_call_cap);
   setVal('js-model', s.quoteleadsai_model || 'claude-sonnet-5-5');
-  const cv = s.quoteleadsai_call_voice || 'Polly.Brian-Neural';
-  const cvSel = $('js-call-voice');
-  if (!Array.prototype.some.call(cvSel.options, function (o) { return o.value === cv; })) cvSel.add(new Option(cv, cv));
-  cvSel.value = cv;
   $('js-main-number').textContent = s.twilio_from_number || '(not set)';
   // A zone set by hand is added rather than silently falling back, so opening
   // and saving this form cannot quietly relocate someone.
