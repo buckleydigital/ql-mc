@@ -398,16 +398,16 @@
           <div class="ph-right"><button class="btn btn-sm" onclick="loadPpa()" style="margin-right:6px">Refresh</button><button class="btn btn-p btn-sm ppa-admin" onclick="openPpaTrade('')">+ Add trade</button></div>
         </div>
         <div class="kg c4 mb4">
-          <div class="kpi"><div class="klabel">To book</div><div class="kval blu" id="ppa-k-tobook">-</div><div class="ksub">call within 5 minutes</div></div>
+          <div class="kpi"><div class="klabel">To book</div><div class="kval blu" id="ppa-k-tobook">-</div><div class="ksub" id="ppa-k-callnow">AI texts first, call after 5 min</div></div>
           <div class="kpi"><div class="klabel">No answer</div><div class="kval amb" id="ppa-k-noanswer">-</div><div class="ksub">try again</div></div>
           <div class="kpi"><div class="klabel">Booked this month</div><div class="kval grn" id="ppa-k-booked">-</div></div>
           <div class="kpi"><div class="klabel">Active trades</div><div class="kval" id="ppa-k-trades">-</div><div class="ksub" id="ppa-k-visits-sub"><span id="ppa-k-visits">-</span> visits left in total</div></div>
         </div>
         <div class="sl">Booking queue <div class="sl-line"></div></div>
-        <div id="ppa-qf" style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-sm btn-p" onclick="setPpaQueueFilter('to_book',this)">To book</button><button class="btn btn-sm" onclick="setPpaQueueFilter('no_answer',this)">No answer</button><button class="btn btn-sm" onclick="setPpaQueueFilter('all',this)">All</button></div>
-        <div class="twrap mb4"><table><thead><tr><th>Homeowner</th><th>Trade</th><th>Area</th><th>Details</th><th>Received</th><th>Action</th></tr></thead><tbody id="ppa-queue"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
+        <div id="ppa-qf" style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-sm btn-p" onclick="setPpaQueueFilter('to_book',this)">To book</button><button class="btn btn-sm" onclick="setPpaQueueFilter('call',this)">Call now</button><button class="btn btn-sm" onclick="setPpaQueueFilter('no_answer',this)">No answer</button><button class="btn btn-sm" onclick="setPpaQueueFilter('all',this)">All</button></div>
+        <div class="twrap mb4"><table><thead><tr><th>Homeowner</th><th>Trade</th><th>Area</th><th>Details</th><th>Received</th><th>AI texting</th><th>Action</th></tr></thead><tbody id="ppa-queue"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table></div>
         <div class="sl ppa-admin">Trades <div class="sl-line"></div></div>
-        <div class="twrap mb4 ppa-admin"><table><thead><tr><th>Business</th><th>Trade types</th><th>Area</th><th>Price / visit</th><th>Delivered / bought</th><th>Visits left</th><th>Status</th></tr></thead><tbody id="ppa-trades"></tbody></table></div>
+        <div class="twrap mb4 ppa-admin"><table><thead><tr><th>Business</th><th>Trade types</th><th>Area</th><th>Price / visit</th><th>Delivered / bought</th><th>Visits left</th><th>Hours</th><th>Status</th></tr></thead><tbody id="ppa-trades"></tbody></table></div>
         <div class="sl">Recent booked visits <div class="sl-line"></div></div>
         <div class="twrap mb4"><table><thead><tr><th>Homeowner</th><th>Trade</th><th>Booked with</th><th>Appointment</th><th>Booked by</th></tr></thead><tbody id="ppa-appts"></tbody></table></div>
       </div>
@@ -1963,7 +1963,7 @@
     <h2 id="ppat-title">Add trade</h2><div class="msub">Pay per appointment (The Quote Network)</div>
     <input type="hidden" id="ppat-id">
     <div class="frow"><label class="flabel">Business name</label><input class="fi" id="ppat-co" placeholder="e.g. Balls Roofing"></div>
-    <div class="frow"><label class="flabel">Contact name <span style="font-size:12px;color:var(--ink3);font-weight:400">used in the homeowner text: "Jimmy from ..."</span></label><input class="fi" id="ppat-cn"></div>
+    <div class="frow"><label class="flabel">Contact name <span style="font-size:12px;color:var(--ink3);font-weight:400">used in the booking text: "Jimmy from ..."</span></label><input class="fi" id="ppat-cn"></div>
     <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Phone</label><input class="fi" id="ppat-ph"></div><div style="flex:1"><label class="flabel">Email</label><input class="fi" id="ppat-em" type="email"></div></div>
     <div class="frow"><label class="flabel">Trade types</label><div id="ppat-niches" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="solar"> Solar &amp; batteries</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="aircon"> Air conditioning</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="reno"> Kitchens &amp; bathrooms</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="outdoor"> Decks, patios &amp; landscaping</label></div></div>
     <div class="frow"><label class="flabel">Postcodes covered <span style="font-size:12px;color:var(--ink3);font-weight:400">comma or space separated</span></label><textarea class="fi" id="ppat-pcs" rows="3"></textarea></div>
@@ -1971,6 +1971,19 @@
     <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Send booked visits by</label><select class="fs" id="ppat-delivery"><option value="email">Email</option><option value="phone">Phone (SMS)</option><option value="email_and_phone">Email &amp; Phone</option></select></div><div style="flex:1"><label class="flabel">QuoteLeadsHQ company ID <span style="font-size:12px;color:var(--ink3);font-weight:400">optional</span></label><input class="fi" id="ppat-hq"></div></div>
     <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Delivery email</label><input class="fi" id="ppat-demail" type="email"></div><div style="flex:1"><label class="flabel">Delivery phone</label><input class="fi" id="ppat-dphone"></div></div>
     <div class="macts"><button class="btn" onclick="closeModal('m-ppa-trade')">Cancel</button><button class="btn btn-p" onclick="savePpaTrade()">Save trade</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-ppa-texts">
+  <div class="modal" style="max-width:620px">
+    <h2 id="ppax-title">Texts</h2><div class="msub" id="ppax-sub"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0 10px;font-size:13px">
+      <div id="ppax-status" style="color:var(--ink2)"></div>
+      <div style="white-space:nowrap"><button class="btn btn-xs" id="ppax-pause" onclick="ppaAiToggle('pause')">Pause AI</button><button class="btn btn-xs" id="ppax-resume" onclick="ppaAiToggle('resume')">Resume AI</button> <button class="btn btn-xs" onclick="refreshPpaTexts()">Refresh</button></div>
+    </div>
+    <div id="ppax-thread" style="max-height:380px;overflow-y:auto;border:1px solid var(--bd);border-radius:var(--r);padding:8px 12px;background:var(--s1)"></div>
+    <div class="frow" style="margin-top:12px"><label class="flabel">Text the homeowner <span style="font-size:12px;color:var(--ink3);font-weight:400">sending pauses the AI</span></label><textarea class="fi" id="ppax-text" rows="2" placeholder="Type a message"></textarea></div>
+    <div class="macts"><button class="btn" onclick="closeModal('m-ppa-texts')">Close</button><button class="btn btn-p" id="ppax-send" onclick="sendPpaText()">Send text</button></div>
   </div>
 </div>
 
@@ -3335,7 +3348,7 @@
 <script src="assets/mc/17-conversations-settings.js?v=20261129a"></script>
 <script src="assets/mc/18-outreach.js?v=20261129b"></script>
 <script src="assets/mc/28-outreach-import.js?v=20261129b"></script>
-<script src="assets/mc/29-ppa.js?v=20261212c"></script>
+<script src="assets/mc/29-ppa.js?v=20261212e"></script>
 <script src="assets/mc/30-setters.js?v=20261212b"></script>
 <script src="assets/mc/19-pcal.js?v=20261117b"></script>
 <script src="assets/mc/20-assistant.js?v=20261117b"></script>
