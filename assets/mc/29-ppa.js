@@ -142,7 +142,6 @@ function openPpaBook(id) {
     : '<option value="">No active trades for this job type</option>';
   $('ppab-when').value = '';
   $('ppab-notes').value = '';
-  $('ppab-sms').checked = true;
   openModal('m-ppa-book');
 }
 
@@ -151,11 +150,11 @@ async function savePpaBook() {
   if (!client_id) { toast('Choose a trade', true); return; }
   if (!when) { toast('Choose the appointment date and time', true); return; }
   const btn = $('ppab-save'); btn.disabled = true; btn.textContent = 'Booking…';
-  const r = await ppaCall({ lead_id, client_id, appointment_at: new Date(when).toISOString(), notes: $('ppab-notes').value.trim(), send_sms: $('ppab-sms').checked });
+  const r = await ppaCall({ lead_id, client_id, appointment_at: new Date(when).toISOString(), notes: $('ppab-notes').value.trim() });
   btn.disabled = false; btn.textContent = 'Book visit';
   if (r.error) { toast(PPA_ERRORS[r.error] || (r.reason ? 'Delivery failed: ' + r.reason : r.error), true); return; }
   closeModal('m-ppa-book');
-  toast(`Booked for ${r.appointment}${r.sms && !r.sms.sent ? ' (SMS not sent: ' + (r.sms.error || 'error') + ')' : ''}`);
+  toast(`Booked for ${r.appointment}`);
   loadPpa();
 }
 
