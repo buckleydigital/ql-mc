@@ -245,7 +245,7 @@ async function loadReps() {
     if (cfgRes.auto_assign_rep_id) setVal('rep-assign-target', cfgRes.auto_assign_rep_id);
     renderAssignControls(enabled);
   } catch (e) {
-    $('rep-tbody').innerHTML = `<tr><td colspan="10" class="empty" style="color:var(--red)">Error: ${esc(e.message)}</td></tr>`;
+    $('rep-tbody').innerHTML = `<tr><td colspan="11" class="empty" style="color:var(--red)">Error: ${esc(e.message)}</td></tr>`;
   }
 }
 
@@ -266,7 +266,7 @@ function renderReps(reps, unassigned) {
   setText('rep-kpi-active', reps.filter(r => r.active).length);
   setText('rep-kpi-assigned', reps.reduce((s, r) => s + (r.assigned || 0), 0));
   setText('rep-kpi-unassigned', unassigned);
-  if (!reps.length) { $('rep-tbody').innerHTML = '<tr><td colspan="9" class="empty">No sales reps yet. Click “New Rep” to create one.</td></tr>'; return; }
+  if (!reps.length) { $('rep-tbody').innerHTML = '<tr><td colspan="10" class="empty">No sales reps yet. Click “New Rep” to create one.</td></tr>'; return; }
   $('rep-tbody').innerHTML = reps.map(r => {
     const status = r.active ? '<span class="badge bg-grn">Active</span>' : '<span class="badge bg-gray">Inactive</span>';
     const close  = r.close_rate  == null ? '-' : r.close_rate  + '%';
@@ -274,6 +274,7 @@ function renderReps(reps, unassigned) {
     const safeName = esc(String(r.name || r.email || 'rep').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
     return `<tr>
       <td>${esc(r.name || '-')}${r.phone ? `<div style="font-family:var(--mono);font-size:11px;color:var(--ink3)">${esc(r.phone)}</div>` : '<div style="font-size:11px;color:var(--ink3)">no mobile: no lead texts</div>'}</td>
+      <td>${r.commission_role ? `<span class="badge ${({setter:'bg-blu',closer:'bg-vio',setter_closer:'bg-grn'})[r.commission_role] || 'bg-gray'}">${esc(({setter:'Setter',closer:'Closer',setter_closer:'Setter + closer'})[r.commission_role] || r.commission_role)}</span>` : '<span style="color:var(--ink3);font-size:12px">Not set</span>'}</td>
       <td style="font-family:var(--mono);font-size:12px">${esc(r.email || '-')}</td>
       <td style="font-family:var(--mono);font-size:12px">${r.reply_to_email ? esc(r.reply_to_email) : `<span style="color:var(--ink3)">${esc(r.email || '-')}</span>`}</td>
       <td>${status}</td>
@@ -293,7 +294,7 @@ function renderReps(reps, unassigned) {
 }
 
 function openCreateRepModal() {
-  setVal('rep-name', ''); setVal('rep-email', ''); setVal('rep-pass', ''); setVal('rep-replyto', ''); setVal('rep-phone', '');
+  setVal('rep-name', ''); setVal('rep-email', ''); setVal('rep-pass', ''); setVal('rep-replyto', ''); setVal('rep-phone', ''); setVal('rep-role', 'setter_closer');
   openModal('m-rep');
 }
 async function createRep() {
@@ -304,7 +305,7 @@ async function createRep() {
   if (!email || !password) { toast('Email and password required', true); return; }
   if (password.length < 8) { toast('Password must be at least 8 characters', true); return; }
   try {
-    await callRepEdge('create_rep', { name, email, password, reply_to_email: replyTo, phone: $('rep-phone').value.trim() });
+    await callRepEdge('create_rep', { name, email, password, reply_to_email: replyTo, phone: $('rep-phone').value.trim(), commission_role: $('rep-role').value || 'setter_closer' });
     closeModal('m-rep'); toast('Rep created ✓'); loadReps();
   } catch (e) { toast('Error: ' + e.message, true); }
 }

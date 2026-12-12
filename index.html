@@ -1311,8 +1311,8 @@
       <!-- ══ SALES REPS (admin only) ══ -->
       <div class="panel" id="panel-setters">
         <div class="ph">
-          <div class="ph-left"><h1>Setters</h1><p>Restricted accounts - they only see the Pay per appointment booking queue</p></div>
-          <div class="ph-right"><button class="btn btn-p btn-sm" onclick="openSetterModal('')">+ New setter</button></div>
+          <div class="ph-left"><h1>Network setters</h1><p>The Quote Network only. They see the Pay per appointment booking queue and nothing else. QuoteLeads sales reps are under Sales Reps.</p></div>
+          <div class="ph-right"><button class="btn btn-p btn-sm" onclick="openSetterModal('')">+ New Network setter</button></div>
         </div>
         <div class="kg c4 mb4">
           <div class="kpi"><div class="klabel">Total setters</div><div class="kval blu" id="setter-kpi-total">-</div></div>
@@ -1369,7 +1369,7 @@
         <div class="sl">Team <div class="sl-line"></div></div>
         <div class="twrap">
           <table>
-            <thead><tr><th>Rep</th><th>Email</th><th>Reply-To</th><th>Status</th><th>Assigned</th><th>Open</th><th>Won</th><th>Close</th><th></th></tr></thead>
+            <thead><tr><th>Rep</th><th>Role</th><th>Email</th><th>Reply-To</th><th>Status</th><th>Assigned</th><th>Open</th><th>Won</th><th>Close</th><th></th></tr></thead>
             <tbody id="rep-tbody"><tr><td colspan="9" class="empty">Loading...</td></tr></tbody>
           </table>
         </div>
@@ -1832,6 +1832,8 @@
     <div class="frow"><label class="flabel">Password</label><input class="fi" id="rep-pass" type="text" placeholder="min 8 characters"></div>
     <div class="frow"><label class="flabel">Reply-To Email <span style="font-size:12px;color:var(--ink3);font-weight:400">optional - defaults to their login email</span></label><input class="fi" id="rep-replyto" type="email" placeholder="jordan@quoteleads.com.au"></div>
     <div class="frow"><label class="flabel">Mobile <span style="font-size:12px;color:var(--ink3);font-weight:400">texted from the business number when a new lead is assigned to them - blank sends nothing</span></label><input class="fi" id="rep-phone" type="tel" placeholder="0412 345 678 or +63 917 123 4567"></div>
+    <div class="frow"><label class="flabel">Role <span style="font-size:12px;color:var(--ink3);font-weight:400">sets their commission on build fees, ex GST</span></label>
+      <select class="fi" id="rep-role"><option value="setter_closer">Setter + closer (30%)</option><option value="setter">Setter (5%)</option><option value="closer">Closer (25%)</option></select></div>
     <div class="macts">
       <button class="btn" onclick="closeModal('m-rep')">Cancel</button>
       <button class="btn btn-p" onclick="createRep()">Create rep</button>
@@ -1846,8 +1848,8 @@
     <div class="frow"><label class="flabel">Name</label><input class="fi" id="rep-edit-name"></div>
     <div class="frow"><label class="flabel">Reply-To Email <span style="font-size:12px;color:var(--ink3);font-weight:400">used on sales emails they send - blank falls back to their login email</span></label><input class="fi" id="rep-edit-replyto" type="email"></div>
     <div class="frow"><label class="flabel">Mobile <span style="font-size:12px;color:var(--ink3);font-weight:400">texted from the business number when a new lead is assigned to them - blank sends nothing</span></label><input class="fi" id="rep-edit-phone" type="tel" placeholder="0412 345 678 or +63 917 123 4567"></div>
-    <div class="frow"><label class="flabel">Commission role <span style="font-size:12px;color:var(--ink3);font-weight:400">sets the rate on their commission card: build fee ex GST (pay-per-lead deals use the Business Settings rate)</span></label>
-      <select class="fi" id="rep-edit-role"><option value="">Not set</option><option value="closer">Closer (20%)</option><option value="setter_closer">Setter + closer (25%)</option><option value="setter">Setter (5%)</option></select></div>
+    <div class="frow"><label class="flabel">Role <span style="font-size:12px;color:var(--ink3);font-weight:400">sets the rate on their commission card: build fee ex GST (pay-per-lead deals use the Business Settings rate)</span></label>
+      <select class="fi" id="rep-edit-role"><option value="">Not set</option><option value="setter_closer">Setter + closer (30%)</option><option value="setter">Setter (5%)</option><option value="closer">Closer (25%)</option></select></div>
     <div class="macts">
       <button class="btn" onclick="closeModal('m-rep-edit')">Cancel</button>
       <button class="btn btn-p" onclick="saveRepEdit()">Save changes</button>
@@ -1934,7 +1936,7 @@
 
 <div class="overlay" id="m-setter">
   <div class="modal">
-    <h2 id="setter-title">New setter</h2><div class="msub">Signs in to Mission Control and sees only the booking queue</div>
+    <h2 id="setter-title">New Network setter</h2><div class="msub">Signs in to Mission Control and sees only the booking queue</div>
     <input type="hidden" id="setter-id">
     <div class="frow"><label class="flabel">Name</label><input class="fi" id="setter-name" placeholder="e.g. Sam Taylor"></div>
     <div class="frow"><label class="flabel">Email (their login)</label><input class="fi" id="setter-email" type="email" placeholder="sam@quoteleads.com.au"></div>
@@ -3315,7 +3317,7 @@
 
 <script src="assets/mc/00-layout.js?v=20261117b"></script>
 
-<script src="assets/mc/01-core.js?v=20261212a"></script>
+<script src="assets/mc/01-core.js?v=20261212b"></script>
 <script src="assets/mc/02-ppl-leads-tasks.js?v=20261212a"></script>
 <script src="assets/mc/03-pipeline-board.js?v=20261117b"></script>
 <script src="assets/mc/04-scoreboard.js?v=20261126b"></script>
@@ -3330,12 +3332,12 @@
 <script src="assets/mc/13-files-sops.js?v=20261119b"></script>
 <script src="assets/mc/14-settings-invoices.js?v=20261205a"></script>
 <script src="assets/mc/15-alerts.js?v=20261117b"></script>
-<script src="assets/mc/16-team-reps.js?v=20261117b"></script>
+<script src="assets/mc/16-team-reps.js?v=20261212a"></script>
 <script src="assets/mc/17-conversations-settings.js?v=20261129a"></script>
 <script src="assets/mc/18-outreach.js?v=20261129b"></script>
 <script src="assets/mc/28-outreach-import.js?v=20261129b"></script>
 <script src="assets/mc/29-ppa.js?v=20261212b"></script>
-<script src="assets/mc/30-setters.js?v=20261212a"></script>
+<script src="assets/mc/30-setters.js?v=20261212b"></script>
 <script src="assets/mc/19-pcal.js?v=20261117b"></script>
 <script src="assets/mc/20-assistant.js?v=20261117b"></script>
 <script src="assets/mc/21-managed-ads.js?v=20261117b"></script>

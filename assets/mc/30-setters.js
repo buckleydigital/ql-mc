@@ -48,7 +48,7 @@ async function loadSetters() {
 function openSetterModal(id) {
   const s = settersList.find(x => x.user_id === id) || {};
   $('setter-id').value = s.user_id || '';
-  $('setter-title').textContent = s.user_id ? 'Edit setter' : 'New setter';
+  $('setter-title').textContent = s.user_id ? 'Edit Network setter' : 'New Network setter';
   $('setter-name').value = s.name || '';
   $('setter-email').value = s.email || '';
   $('setter-email').disabled = !!s.user_id;

@@ -52,7 +52,7 @@ if (window.fetch && !window.fetch.__ql) {
 }
 let firstLoadDone = false;
 let IS_REP = false;   // true when the logged-in account_type is 'sales_rep'
-let IS_SETTER = false; // a sales_rep account with rep_role 'setter': Pay per appointment only
+let IS_SETTER = false; // Network setter (sales_rep account, rep_role 'network_setter'): Pay per appointment only
 let IS_ADMIN = false;
 
 // ── Impersonation: admin views the dashboard AS a rep, with real RLS-scoped
@@ -312,7 +312,7 @@ function initSupabase() {
         }
         currentUser = session.user;
         IS_REP = session.user.app_metadata?.account_type === 'sales_rep';
-        IS_SETTER = IS_REP && session.user.app_metadata?.rep_role === 'setter';
+        IS_SETTER = IS_REP && session.user.app_metadata?.rep_role === 'network_setter';
         IS_ADMIN = ['', 'admin'].includes(session.user.app_metadata?.account_type || '');
         setText('uname', currentUser.email.split('@')[0]);
         $('login-screen').style.display = 'none';
@@ -419,7 +419,7 @@ const PANEL_GROUPS = {
   ]},
   salesreps: {label:'Team', members:[
     {panel:'salesreps', label:'Sales Reps'},
-    {panel:'setters',   label:'Setters'},
+    {panel:'setters',   label:'Network Setters'},
     {panel:'team',      label:'Team Members'},
     {panel:'payrates',  label:'Pay Rates'},
     {panel:'hiring',    label:'Hiring Pipeline'}
