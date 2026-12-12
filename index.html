@@ -395,7 +395,7 @@
       <div class="panel" id="panel-ppa">
         <div class="ph">
           <div class="ph-left"><h1>Pay per appointment</h1><p>The Quote Network: book homeowners in with trades</p></div>
-          <div class="ph-right"><button class="btn btn-sm" onclick="loadPpa()" style="margin-right:6px">Refresh</button><button class="btn btn-p btn-sm" onclick="openPpaTrade('')">+ Add trade</button></div>
+          <div class="ph-right"><button class="btn btn-sm" onclick="loadPpa()" style="margin-right:6px">Refresh</button><button class="btn btn-p btn-sm ppa-admin" onclick="openPpaTrade('')">+ Add trade</button></div>
         </div>
         <div class="kg c4 mb4">
           <div class="kpi"><div class="klabel">To book</div><div class="kval blu" id="ppa-k-tobook">-</div><div class="ksub">call within 5 minutes</div></div>
@@ -406,8 +406,8 @@
         <div class="sl">Booking queue <div class="sl-line"></div></div>
         <div id="ppa-qf" style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-sm btn-p" onclick="setPpaQueueFilter('to_book',this)">To book</button><button class="btn btn-sm" onclick="setPpaQueueFilter('no_answer',this)">No answer</button><button class="btn btn-sm" onclick="setPpaQueueFilter('all',this)">All</button></div>
         <div class="twrap mb4"><table><thead><tr><th>Homeowner</th><th>Trade</th><th>Area</th><th>Details</th><th>Received</th><th>Action</th></tr></thead><tbody id="ppa-queue"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
-        <div class="sl">Trades <div class="sl-line"></div></div>
-        <div class="twrap mb4"><table><thead><tr><th>Business</th><th>Trade types</th><th>Area</th><th>Price / visit</th><th>Delivered / bought</th><th>Visits left</th><th>Status</th></tr></thead><tbody id="ppa-trades"></tbody></table></div>
+        <div class="sl ppa-admin">Trades <div class="sl-line"></div></div>
+        <div class="twrap mb4 ppa-admin"><table><thead><tr><th>Business</th><th>Trade types</th><th>Area</th><th>Price / visit</th><th>Delivered / bought</th><th>Visits left</th><th>Status</th></tr></thead><tbody id="ppa-trades"></tbody></table></div>
         <div class="sl">Recent booked visits <div class="sl-line"></div></div>
         <div class="twrap mb4"><table><thead><tr><th>Homeowner</th><th>Trade</th><th>Booked with</th><th>Appointment</th><th>Booked by</th></tr></thead><tbody id="ppa-appts"></tbody></table></div>
       </div>
@@ -1309,6 +1309,19 @@
       </div>
 
       <!-- ══ SALES REPS (admin only) ══ -->
+      <div class="panel" id="panel-setters">
+        <div class="ph">
+          <div class="ph-left"><h1>Setters</h1><p>Restricted accounts - they only see the Pay per appointment booking queue</p></div>
+          <div class="ph-right"><button class="btn btn-p btn-sm" onclick="openSetterModal('')">+ New setter</button></div>
+        </div>
+        <div class="kg c4 mb4">
+          <div class="kpi"><div class="klabel">Total setters</div><div class="kval blu" id="setter-kpi-total">-</div></div>
+          <div class="kpi"><div class="klabel">Active</div><div class="kval grn" id="setter-kpi-active">-</div></div>
+          <div class="kpi"><div class="klabel">Visits booked this month</div><div class="kval" id="setter-kpi-month">-</div></div>
+        </div>
+        <div class="twrap mb4"><table><thead><tr><th>Setter</th><th>Mobile</th><th>Booked this month</th><th>Booked all time</th><th>Status</th><th>Actions</th></tr></thead><tbody id="setters-body"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
+      </div>
+
       <div class="panel" id="panel-salesreps">
         <div class="ph">
           <div class="ph-left"><h1>Sales Reps</h1><p>Restricted accounts - pipeline &amp; their own invoices only</p></div>
@@ -1918,6 +1931,18 @@
   </div>
 </div>
 
+
+<div class="overlay" id="m-setter">
+  <div class="modal">
+    <h2 id="setter-title">New setter</h2><div class="msub">Signs in to Mission Control and sees only the booking queue</div>
+    <input type="hidden" id="setter-id">
+    <div class="frow"><label class="flabel">Name</label><input class="fi" id="setter-name" placeholder="e.g. Sam Taylor"></div>
+    <div class="frow"><label class="flabel">Email (their login)</label><input class="fi" id="setter-email" type="email" placeholder="sam@quoteleads.com.au"></div>
+    <div class="frow"><label class="flabel">Mobile <span style="font-size:12px;color:var(--ink3);font-weight:400">optional</span></label><input class="fi" id="setter-phone" placeholder="04xx xxx xxx"></div>
+    <div class="frow" id="setter-pass-row"><label class="flabel">Password <span style="font-size:12px;color:var(--ink3);font-weight:400">at least 8 characters</span></label><input class="fi" id="setter-pass" type="text" autocomplete="new-password"></div>
+    <div class="macts"><button class="btn" onclick="closeModal('m-setter')">Cancel</button><button class="btn btn-p" onclick="saveSetter()">Save setter</button></div>
+  </div>
+</div>
 
 <div class="overlay" id="m-ppa-book">
   <div class="modal">
@@ -3290,8 +3315,8 @@
 
 <script src="assets/mc/00-layout.js?v=20261117b"></script>
 
-<script src="assets/mc/01-core.js?v=20261129c"></script>
-<script src="assets/mc/02-ppl-leads-tasks.js?v=20261117b"></script>
+<script src="assets/mc/01-core.js?v=20261212a"></script>
+<script src="assets/mc/02-ppl-leads-tasks.js?v=20261212a"></script>
 <script src="assets/mc/03-pipeline-board.js?v=20261117b"></script>
 <script src="assets/mc/04-scoreboard.js?v=20261126b"></script>
 <script src="assets/mc/05-pipeline.js?v=20261209a"></script>
@@ -3309,7 +3334,8 @@
 <script src="assets/mc/17-conversations-settings.js?v=20261129a"></script>
 <script src="assets/mc/18-outreach.js?v=20261129b"></script>
 <script src="assets/mc/28-outreach-import.js?v=20261129b"></script>
-<script src="assets/mc/29-ppa.js?v=20261212a"></script>
+<script src="assets/mc/29-ppa.js?v=20261212b"></script>
+<script src="assets/mc/30-setters.js?v=20261212a"></script>
 <script src="assets/mc/19-pcal.js?v=20261117b"></script>
 <script src="assets/mc/20-assistant.js?v=20261117b"></script>
 <script src="assets/mc/21-managed-ads.js?v=20261117b"></script>

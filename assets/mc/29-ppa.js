@@ -17,10 +17,14 @@ const ppaWhen = iso => iso ? new Date(iso).toLocaleString('en-AU', { weekday: 's
 
 async function loadPpa() {
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  // Setters cannot read clients (sales-rep money wall): they get booking fields from the function.
+  const tradesQ = IS_SETTER
+    ? ppaCall({ action: 'list_trades' }).then(r => r.error ? { error: { message: r.error } } : { data: (r.trades || []).map(t => ({ ...t, total_leads_purchased: t.remaining, leads_delivered: 0, leads_scrubbed: 0 })) })
+    : db.from('clients').select('*').eq('type', 'ppa').order('company_name');
   const [tr, q, appts] = await Promise.all([
-    db.from('clients').select('*').eq('type', 'ppa').order('company_name'),
+    tradesQ,
     db.from('ppl_leads').select('*').eq('brand', 'tqn').in('booking_status', ['to_book', 'no_answer']).order('created_at', { ascending: false }).limit(300),
-    db.from('ppl_leads').select('*, clients(company_name)').eq('brand', 'tqn').eq('booking_status', 'booked').order('booked_at', { ascending: false }).limit(100),
+    db.from('ppl_leads').select('*').eq('brand', 'tqn').eq('booking_status', 'booked').order('booked_at', { ascending: false }).limit(100),
   ]);
   if (tr.error || q.error || appts.error) { toast('Could not load Pay per appointment: ' + (tr.error || q.error || appts.error).message, true); return; }
   ppaTrades = tr.data || [];
@@ -89,7 +93,7 @@ function renderPpaAppointments(rows) {
   tb.innerHTML = rows.map(l => `<tr>
     <td><b>${esc(l.name)}</b><br><span style="color:var(--ink3);font-size:12px">${esc(l.postcode)} ${esc(l.suburb || '')}</span></td>
     <td>${esc(PPA_NICHES[l.lead_type] || l.lead_type)}</td>
-    <td>${esc(l.clients?.company_name || '-')}</td>
+    <td>${esc((ppaTrades.find(c => c.id === l.assigned_client_id) || {}).company_name || '-')}</td>
     <td>${ppaWhen(l.appointment_at)}</td>
     <td style="font-size:12px;color:var(--ink3)">${esc(l.booked_by || '')}<br>${ppaWhen(l.booked_at)}</td>
   </tr>`).join('');

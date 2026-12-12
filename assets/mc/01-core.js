@@ -52,6 +52,7 @@ if (window.fetch && !window.fetch.__ql) {
 }
 let firstLoadDone = false;
 let IS_REP = false;   // true when the logged-in account_type is 'sales_rep'
+let IS_SETTER = false; // a sales_rep account with rep_role 'setter': Pay per appointment only
 let IS_ADMIN = false;
 
 // ── Impersonation: admin views the dashboard AS a rep, with real RLS-scoped
@@ -311,6 +312,7 @@ function initSupabase() {
         }
         currentUser = session.user;
         IS_REP = session.user.app_metadata?.account_type === 'sales_rep';
+        IS_SETTER = IS_REP && session.user.app_metadata?.rep_role === 'setter';
         IS_ADMIN = ['', 'admin'].includes(session.user.app_metadata?.account_type || '');
         setText('uname', currentUser.email.split('@')[0]);
         $('login-screen').style.display = 'none';
@@ -331,7 +333,7 @@ function initSupabase() {
         const first = !firstLoadDone;
         firstLoadDone = true;
         if (first) document.body.classList.add('is-loading');
-        Promise.resolve(IS_REP ? loadRepView() : loadRepCache().then(loadAll))
+        Promise.resolve(IS_SETTER ? loadPpa() : IS_REP ? loadRepView() : loadRepCache().then(loadAll))
           .catch(() => {})
           .finally(() => {
             if (!first) return;
@@ -366,6 +368,8 @@ async function doLogout() { if (!confirm('Sign out?')) return; if (db) await db.
 // Panels a sales rep is allowed to open. Everything else is hidden + blocked.
 // The Scoreboard is owner-only: business-wide numbers and the guardrails.
 const REP_PANELS = new Set(['crm', 'calendar', 'invoices', 'sales-conv', 'files']);
+// Setters book Quote Network visits and see nothing else.
+const SETTER_PANELS = new Set(['ppa']);
 
 function toggleClientBreakdown() {
   const el = $('ld-client-breakdown');
@@ -415,6 +419,7 @@ const PANEL_GROUPS = {
   ]},
   salesreps: {label:'Team', members:[
     {panel:'salesreps', label:'Sales Reps'},
+    {panel:'setters',   label:'Setters'},
     {panel:'team',      label:'Team Members'},
     {panel:'payrates',  label:'Pay Rates'},
     {panel:'hiring',    label:'Hiring Pipeline'}
@@ -534,7 +539,8 @@ function genWebhookSecret(prefix) {
 }
 
 function nav(panel, el) {
-  if (IS_REP && !REP_PANELS.has(panel)) panel = 'crm';
+  if (IS_SETTER && !SETTER_PANELS.has(panel)) panel = 'ppa';
+  else if (IS_REP && !REP_PANELS.has(panel)) panel = 'crm';
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   $('panel-' + panel).classList.add('active');
   document.querySelectorAll('.navbtn').forEach(b => b.classList.remove('active'));
@@ -553,6 +559,7 @@ function nav(panel, el) {
   if (panel === 'mads') loadManagedAds();
   if (panel === 'leads') loadLeads();
   if (panel === 'ppa') loadPpa();
+  if (panel === 'setters') loadSetters();
   if (panel === 'sales-conv') loadSalesConversations();
   if (panel === 'invoices') loadInvoices();
   if (panel === 'goals') loadGoals();

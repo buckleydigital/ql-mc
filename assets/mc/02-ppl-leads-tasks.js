@@ -7,12 +7,14 @@
 function applyRoleUI() {
   const repNav = $('rep-admin-nav');
   if (IS_REP) {
+    const allowed = IS_SETTER ? SETTER_PANELS : REP_PANELS;
     document.querySelectorAll('.sb-nav .navbtn[data-panel]').forEach(b => {
-      if (!REP_PANELS.has(b.dataset.panel)) b.style.display = 'none';
+      if (!allowed.has(b.dataset.panel)) b.style.display = 'none';
     });
     document.querySelectorAll('.bnav .bnbtn[data-panel]').forEach(b => {
-      if (!REP_PANELS.has(b.dataset.panel)) b.style.display = 'none';
+      if (!allowed.has(b.dataset.panel)) b.style.display = 'none';
     });
+    if (IS_SETTER) document.querySelectorAll('.ppa-admin').forEach(e => e.style.display = 'none');
     // Hide group labels / dividers that no longer head a visible button.
     document.querySelectorAll('.sb-group').forEach(g => {
       if (![...g.querySelectorAll('.navbtn[data-panel]')].some(b => b.style.display !== 'none')) g.style.display = 'none';
@@ -26,7 +28,7 @@ function applyRoleUI() {
     // as well, because a hidden button is not a restriction.
     const jvBtn = $('jv-btn'); if (jvBtn) jvBtn.style.display = 'none';
     JV.close();
-    nav('crm');
+    nav(IS_SETTER ? 'ppa' : 'crm');
   } else {
     if (repNav) repNav.style.display = '';
     const jvBtn = $('jv-btn'); if (jvBtn) jvBtn.style.display = '';
