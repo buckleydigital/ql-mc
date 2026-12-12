@@ -186,6 +186,9 @@
           <button class="navbtn" data-panel="leads" onclick="nav('leads',this)">
             <span class="ni"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>PPL Lead Distribution
           </button>
+          <button class="navbtn" data-panel="ppa" onclick="nav('ppa',this)" title="The Quote Network: book homeowner site visits for pay-per-appointment trades">
+            <span class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M8.5 15l2.5 2.5 4.5-5"/></svg></span>Pay per appointment
+          </button>
         </div>
 
         <div class="sb-divider"></div>
@@ -387,6 +390,26 @@
         </div>
         <div id="cal-body" class="cal-body"><div class="empty">Loading…</div></div>
         <div class="cal-hint" style="margin-top:10px">Click an empty slot to book a call there. Drag a call to move it; its reminders move with it.</div>
+      </div>
+
+      <div class="panel" id="panel-ppa">
+        <div class="ph">
+          <div class="ph-left"><h1>Pay per appointment</h1><p>The Quote Network: book homeowners in with trades</p></div>
+          <div class="ph-right"><button class="btn btn-sm" onclick="loadPpa()" style="margin-right:6px">Refresh</button><button class="btn btn-p btn-sm" onclick="openPpaTrade('')">+ Add trade</button></div>
+        </div>
+        <div class="kg c4 mb4">
+          <div class="kpi"><div class="klabel">To book</div><div class="kval blu" id="ppa-k-tobook">-</div><div class="ksub">call within 5 minutes</div></div>
+          <div class="kpi"><div class="klabel">No answer</div><div class="kval amb" id="ppa-k-noanswer">-</div><div class="ksub">try again</div></div>
+          <div class="kpi"><div class="klabel">Booked this month</div><div class="kval grn" id="ppa-k-booked">-</div></div>
+          <div class="kpi"><div class="klabel">Active trades</div><div class="kval" id="ppa-k-trades">-</div><div class="ksub" id="ppa-k-visits-sub"><span id="ppa-k-visits">-</span> visits left in total</div></div>
+        </div>
+        <div class="sl">Booking queue <div class="sl-line"></div></div>
+        <div id="ppa-qf" style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-sm btn-p" onclick="setPpaQueueFilter('to_book',this)">To book</button><button class="btn btn-sm" onclick="setPpaQueueFilter('no_answer',this)">No answer</button><button class="btn btn-sm" onclick="setPpaQueueFilter('all',this)">All</button></div>
+        <div class="twrap mb4"><table><thead><tr><th>Homeowner</th><th>Trade</th><th>Area</th><th>Details</th><th>Received</th><th>Action</th></tr></thead><tbody id="ppa-queue"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
+        <div class="sl">Trades <div class="sl-line"></div></div>
+        <div class="twrap mb4"><table><thead><tr><th>Business</th><th>Trade types</th><th>Area</th><th>Price / visit</th><th>Delivered / bought</th><th>Visits left</th><th>Status</th></tr></thead><tbody id="ppa-trades"></tbody></table></div>
+        <div class="sl">Recent booked visits <div class="sl-line"></div></div>
+        <div class="twrap mb4"><table><thead><tr><th>Homeowner</th><th>Trade</th><th>Booked with</th><th>Appointment</th><th>Booked by</th></tr></thead><tbody id="ppa-appts"></tbody></table></div>
       </div>
 
       <div class="panel" id="panel-ppl">
@@ -1896,6 +1919,45 @@
 </div>
 
 
+<div class="overlay" id="m-ppa-book">
+  <div class="modal">
+    <h2>Book visit</h2><div class="msub">Delivers the visit to the trade and texts the homeowner</div>
+    <input type="hidden" id="ppab-lead">
+    <div class="frow" id="ppab-summary" style="font-size:13px;line-height:1.6"></div>
+    <div class="frow"><label class="flabel">Trade</label><select class="fs" id="ppab-trade"></select></div>
+    <div class="frow"><label class="flabel">Appointment date and time</label><input class="fi" id="ppab-when" type="datetime-local"></div>
+    <div class="frow"><label class="flabel">Notes for the trade <span style="font-size:12px;color:var(--ink3);font-weight:400">optional</span></label><input class="fi" id="ppab-notes" placeholder="e.g. Side gate, dog in the yard"></div>
+    <div class="frow"><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="ppab-sms" checked> Text the homeowner a confirmation</label></div>
+    <div class="macts"><button class="btn" onclick="closeModal('m-ppa-book')">Cancel</button><button class="btn btn-p" id="ppab-save" onclick="savePpaBook()">Book visit</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-ppa-trade">
+  <div class="modal">
+    <h2 id="ppat-title">Add trade</h2><div class="msub">Pay per appointment (The Quote Network)</div>
+    <input type="hidden" id="ppat-id">
+    <div class="frow"><label class="flabel">Business name</label><input class="fi" id="ppat-co" placeholder="e.g. Balls Roofing"></div>
+    <div class="frow"><label class="flabel">Contact name <span style="font-size:12px;color:var(--ink3);font-weight:400">used in the homeowner text: "Jimmy from ..."</span></label><input class="fi" id="ppat-cn"></div>
+    <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Phone</label><input class="fi" id="ppat-ph"></div><div style="flex:1"><label class="flabel">Email</label><input class="fi" id="ppat-em" type="email"></div></div>
+    <div class="frow"><label class="flabel">Trade types</label><div id="ppat-niches" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="solar"> Solar &amp; batteries</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="aircon"> Air conditioning</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="reno"> Kitchens &amp; bathrooms</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="outdoor"> Decks, patios &amp; landscaping</label></div></div>
+    <div class="frow"><label class="flabel">Postcodes covered <span style="font-size:12px;color:var(--ink3);font-weight:400">comma or space separated</span></label><textarea class="fi" id="ppat-pcs" rows="3"></textarea></div>
+    <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Price per visit (AUD, ex GST)</label><input class="fi" id="ppat-price" type="number" min="0"></div><div style="flex:1"><label class="flabel">Status</label><select class="fs" id="ppat-stage"><option value="active_client">Active</option><option value="paused">Paused</option><option value="churned">Churned</option></select></div></div>
+    <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Send booked visits by</label><select class="fs" id="ppat-delivery"><option value="email">Email</option><option value="phone">Phone (SMS)</option><option value="email_and_phone">Email &amp; Phone</option></select></div><div style="flex:1"><label class="flabel">QuoteLeadsHQ company ID <span style="font-size:12px;color:var(--ink3);font-weight:400">optional</span></label><input class="fi" id="ppat-hq"></div></div>
+    <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Delivery email</label><input class="fi" id="ppat-demail" type="email"></div><div style="flex:1"><label class="flabel">Delivery phone</label><input class="fi" id="ppat-dphone"></div></div>
+    <div class="macts"><button class="btn" onclick="closeModal('m-ppa-trade')">Cancel</button><button class="btn btn-p" onclick="savePpaTrade()">Save trade</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-ppa-visits">
+  <div class="modal">
+    <h2>Add visits</h2><div class="msub" id="ppav-name"></div>
+    <input type="hidden" id="ppav-id">
+    <div class="frow" style="display:flex;gap:10px"><div style="flex:1"><label class="flabel">Visits</label><input class="fi" id="ppav-qty" type="number" min="1"></div><div style="flex:1"><label class="flabel">Price per visit (AUD, ex GST)</label><input class="fi" id="ppav-price" type="number" min="0"></div></div>
+    <div class="frow"><label class="flabel">Notes <span style="font-size:12px;color:var(--ink3);font-weight:400">optional</span></label><input class="fi" id="ppav-notes" placeholder="e.g. Paid by card, invoice #1042"></div>
+    <div class="macts"><button class="btn" onclick="closeModal('m-ppa-visits')">Cancel</button><button class="btn btn-p" onclick="savePpaVisits()">Add visits</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="m-ppl">
   <div class="modal">
     <h2>Add PPL Client</h2><div class="msub">Pay-per-lead client</div>
@@ -3247,6 +3309,7 @@
 <script src="assets/mc/17-conversations-settings.js?v=20261129a"></script>
 <script src="assets/mc/18-outreach.js?v=20261129b"></script>
 <script src="assets/mc/28-outreach-import.js?v=20261129b"></script>
+<script src="assets/mc/29-ppa.js?v=20261212a"></script>
 <script src="assets/mc/19-pcal.js?v=20261117b"></script>
 <script src="assets/mc/20-assistant.js?v=20261117b"></script>
 <script src="assets/mc/21-managed-ads.js?v=20261117b"></script>

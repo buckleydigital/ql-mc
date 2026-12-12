@@ -71,7 +71,7 @@ async function loadFinance() {
     db.from('ppl_order_log').select('id,client_id,leads_qty,sla_due_date,order_date,clients(company_name)').eq('status','in_progress').lte('sla_due_date',today).not('sla_due_date','is',null),
     db.from('monthly_goals').select('revenue_goal,month').gte('month',`${curYear}-01`).lte('month',`${curYear}-12`),
     db.from('leads').select(CRM_FOLLOWUP_COLS).not('stage','in','(closed_won,closed_lost,churned)'),
-    db.from('ppl_leads').select('id,status').in('status',['pending','assigned']),
+    db.from('ppl_leads').select('id,status').neq('brand','tqn').in('status',['pending','assigned']),
   ]);
   const latestAgSpend = (spR.data||[]).find(a=>a.account_type==='agency')?.spend || 0;
   const priorAgSpend  = priorAgR.data?.[0]?.spend || 0;

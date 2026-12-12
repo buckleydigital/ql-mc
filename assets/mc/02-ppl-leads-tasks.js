@@ -194,13 +194,13 @@ async function loadLeads(resetPage) {
 
   // ppl_leads is the dedicated distribution-leads table - no filter needed.
   // Pull lead_type + assigned client to build the niche & client filter dropdowns.
-  const nicheQ = db.from('ppl_leads').select('lead_type, assigned_client_id, clients(company_name)').limit(500);
+  const nicheQ = db.from('ppl_leads').select('lead_type, assigned_client_id, clients(company_name)').neq('brand', 'tqn').limit(500);
   // Stats query - lightweight, all PPL rows, just status + lead_type + client info
-  const statsQ = db.from('ppl_leads').select('status, lead_type, assigned_client_id, clients(company_name)');
+  const statsQ = db.from('ppl_leads').select('status, lead_type, assigned_client_id, clients(company_name)').neq('brand', 'tqn');
   if (typeFilter !== 'all') statsQ.eq('lead_type', typeFilter);
   if (clientFilter !== 'all') statsQ.eq('assigned_client_id', clientFilter);
   // Table query - paginated, with server-side filter
-  const tableQ = db.from('ppl_leads').select('*, clients(company_name)', {count:'exact'}).order('created_at', {ascending: false});
+  const tableQ = db.from('ppl_leads').select('*, clients(company_name)', {count:'exact'}).neq('brand', 'tqn').order('created_at', {ascending: false});
   if (filter !== 'all') tableQ.eq('status', filter);
   if (typeFilter !== 'all') tableQ.eq('lead_type', typeFilter);
   if (clientFilter !== 'all') tableQ.eq('assigned_client_id', clientFilter);

@@ -552,6 +552,7 @@ function nav(panel, el) {
   if (panel === 'campaigns') { loadCampaigns(); renderMetaTokenBanner(); }
   if (panel === 'mads') loadManagedAds();
   if (panel === 'leads') loadLeads();
+  if (panel === 'ppa') loadPpa();
   if (panel === 'sales-conv') loadSalesConversations();
   if (panel === 'invoices') loadInvoices();
   if (panel === 'goals') loadGoals();
